@@ -7,7 +7,9 @@ struct LaunchEnvironment {
     private static let legacyBundleID = "sh.davis7.basicnotes"
     private static let legacyStateDirName = "BasicNotes"
     private static let migratedFlagKey = "migratedFromBasicNotes"
-    private static let legacyPrefKeys = ["notesFolder", "hotkeys", "vimEnabled", "hideFromCapture", "panelGeometry", "pageZoom", "hasLaunched"]
+    private static let legacyPrefKeys = [
+        "notesFolder", "hotkeys", "vimEnabled", "hideFromCapture", "panelGeometry", "pageZoom", "hasLaunched", "loginItemAutoRegistered",
+    ]
 
     var notesDirOverride: URL?
     var stateRoot: URL
@@ -39,16 +41,18 @@ struct LaunchEnvironment {
 
     var isAutomation: Bool { automationPort != nil }
 
-    /// One-shot upgrade from Basic Notes (`sh.davis7.basicnotes`): copies missing preferences and per-folder
-    /// `state.json` (pins, history, frecency) before `Preferences` reads first-launch state. Skipped for isolated runs.
-    func migrateLegacyBasicNotesIfNeeded() {
-        guard !isIsolated, !defaults.bool(forKey: Self.migratedFlagKey) else { return }
-        defaults.set(true, forKey: Self.migratedFlagKey)
+    /// True for a real user launch using default notes/state/defaults (no test/env overrides).
+    private var allowsLegacyMigration: Bool { !isIsolated && usesDefaultStateRoot && notesDirOverride == nil }
 
-        if Self.legacyPrefKeys.allSatisfy({ defaults.object(forKey: $0) == nil }),
-           let legacy = defaults.persistentDomain(forName: Self.legacyBundleID) {
+    /// One-shot upgrade from Basic Notes (`sh.davis7.basicnotes`): copies missing preferences (per key) and
+    /// per-folder `state.json` (pins, history, frecency) before `Preferences` reads first-launch state.
+    /// Skipped whenever any override/isolation env var is active, and only marked complete once an eligible pass succeeds.
+    func migrateLegacyBasicNotesIfNeeded() {
+        guard allowsLegacyMigration, !defaults.bool(forKey: Self.migratedFlagKey) else { return }
+
+        if let legacy = defaults.persistentDomain(forName: Self.legacyBundleID) {
             var copied = 0
-            for key in Self.legacyPrefKeys where legacy[key] != nil {
+            for key in Self.legacyPrefKeys where defaults.object(forKey: key) == nil && legacy[key] != nil {
                 defaults.set(legacy[key], forKey: key)
                 copied += 1
             }
@@ -58,28 +62,38 @@ struct LaunchEnvironment {
             }
         }
 
-        guard usesDefaultStateRoot else { return }
         let fm = FileManager.default
         let legacyFolders = stateRoot.deletingLastPathComponent()
             .appendingPathComponent(Self.legacyStateDirName, isDirectory: true)
             .appendingPathComponent("folders", isDirectory: true)
-        guard let entries = try? fm.contentsOfDirectory(atPath: legacyFolders.path) else { return }
-        var copiedStates = 0
-        for folderKey in entries where !folderKey.hasPrefix(".") {
-            let src = legacyFolders.appendingPathComponent(folderKey, isDirectory: true).appendingPathComponent("state.json")
-            guard fm.fileExists(atPath: src.path) else { continue }
-            let dstDir = stateRoot.appendingPathComponent("folders/\(folderKey)", isDirectory: true)
-            let dst = dstDir.appendingPathComponent("state.json")
-            guard !fm.fileExists(atPath: dst.path) else { continue }
+        var copyFailed = 0
+        if fm.fileExists(atPath: legacyFolders.path) {
             do {
-                try fm.createDirectory(at: dstDir, withIntermediateDirectories: true)
-                try fm.copyItem(at: src, to: dst)
-                copiedStates += 1
+                let entries = try fm.contentsOfDirectory(atPath: legacyFolders.path)
+                var copiedStates = 0
+                for folderKey in entries where !folderKey.hasPrefix(".") {
+                    let src = legacyFolders.appendingPathComponent(folderKey, isDirectory: true).appendingPathComponent("state.json")
+                    guard fm.fileExists(atPath: src.path) else { continue }
+                    let dstDir = stateRoot.appendingPathComponent("folders/\(folderKey)", isDirectory: true)
+                    let dst = dstDir.appendingPathComponent("state.json")
+                    guard !fm.fileExists(atPath: dst.path) else { continue }
+                    do {
+                        try fm.createDirectory(at: dstDir, withIntermediateDirectories: true)
+                        try fm.copyItem(at: src, to: dst)
+                        copiedStates += 1
+                    } catch {
+                        copyFailed += 1
+                        Log.warn("migration: couldn't copy state for \(folderKey): \(error.localizedDescription)")
+                    }
+                }
+                if copiedStates > 0 { Log.info("migration: copied \(copiedStates) folder state file(s) from \(Self.legacyStateDirName)") }
             } catch {
-                Log.warn("migration: couldn't copy state for \(folderKey): \(error.localizedDescription)")
+                copyFailed += 1
+                Log.warn("migration: couldn't read \(legacyFolders.path): \(error.localizedDescription)")
             }
         }
-        if copiedStates > 0 { Log.info("migration: copied \(copiedStates) folder state file(s) from \(Self.legacyStateDirName)") }
+
+        if copyFailed == 0 { defaults.set(true, forKey: Self.migratedFlagKey) }
     }
 
     /// Where unsaved text goes when it can't be saved (quit): `<state>/recovery`, then fallbacks for an unwritable
@@ -89,9 +103,9 @@ struct LaunchEnvironment {
         Self.recoveryDirs(stateRoot: stateRoot, bundleID: Bundle.main.bundleIdentifier ?? "sh.davis7.inkwell")
     }
 
-    /// Launch imports from our recovery dirs plus (on non-isolated default runs) any leftover Basic Notes recovery dirs.
+    /// Launch imports from our recovery dirs plus (on default, non-overridden launches) any leftover Basic Notes recovery dirs.
     var recoveryImportDirectories: [URL] {
-        guard !isIsolated, usesDefaultStateRoot else { return recoveryDirectories }
+        guard allowsLegacyMigration else { return recoveryDirectories }
         let legacyRoot = stateRoot.deletingLastPathComponent().appendingPathComponent(Self.legacyStateDirName, isDirectory: true)
         return recoveryDirectories + Self.recoveryDirs(stateRoot: legacyRoot, bundleID: Self.legacyBundleID)
     }

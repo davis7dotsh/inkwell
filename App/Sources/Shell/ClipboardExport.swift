@@ -199,6 +199,10 @@ enum ClipboardExport {
         return .success(())
     }
 
+    static func isOwnCopy(_ pasteboard: NSPasteboard) -> Bool {
+        pasteboard.availableType(from: [marker, legacyMarker]) != nil
+    }
+
     /// Our own copy on the pasteboard (original Markdown + where it came from), else nil.
     static func ownCopy(_ pasteboard: NSPasteboard) -> OwnCopy? {
         guard let found = pasteboard.availableType(from: [marker, legacyMarker]) else { return nil }

@@ -30,12 +30,23 @@ APP="$(cd "$APP" && pwd)"
 
 # One test instance per port: stop whatever holds this port plus the instance we started on it before.
 # --exclusive also stops every other Inkwell (so `open inkwell://…` has a single target).
+is_our_pid() {
+  local comm bundle bid
+  comm="$(ps -p "$1" -o comm= 2>/dev/null || true)"
+  [[ "$comm" == */Contents/MacOS/Inkwell || "$comm" == */Contents/MacOS/BasicNotes ]] || return 1
+  bundle="${comm%/Contents/MacOS/*}"
+  bid="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$bundle/Contents/Info.plist" 2>/dev/null || true)"
+  [[ "$bid" == "sh.davis7.inkwell" || "$bid" == "sh.davis7.basicnotes" ]]
+}
 PIDDIR=/tmp/inkwell-test-pids; mkdir -p "$PIDDIR"
-victims="$(lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null || true) $(cat "$PIDDIR/$PORT.pid" 2>/dev/null || true)"
-[[ $EXCLUSIVE == 1 ]] && victims="$victims $(pgrep -x Inkwell 2>/dev/null || true)"
-for pid in $victims; do ps -p "$pid" -o comm= 2>/dev/null | grep -Eq '(^|/)(Inkwell|BasicNotes)$' && kill "$pid" 2>/dev/null || true; done
+raw_victims="$(lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null || true) $(cat "$PIDDIR/$PORT.pid" 2>/dev/null || true)"
+[[ $EXCLUSIVE == 1 ]] && raw_victims="$raw_victims $(pgrep -x Inkwell 2>/dev/null || true)"
+victims=""
+for pid in $raw_victims; do if is_our_pid "$pid"; then victims="$victims $pid"; fi; done
+for pid in $victims; do kill "$pid" 2>/dev/null || true; done
 for _ in $(seq 1 30); do alive=0; for pid in $victims; do kill -0 "$pid" 2>/dev/null && alive=1; done; [[ $alive == 0 ]] && break; sleep 0.1; done
-for pid in $victims; do ps -p "$pid" -o comm= 2>/dev/null | grep -Eq '(^|/)(Inkwell|BasicNotes)$' && kill -9 "$pid" 2>/dev/null || true; done
+for pid in $victims; do kill -9 "$pid" 2>/dev/null || true; done
+for _ in $(seq 1 10); do alive=0; for pid in $victims; do kill -0 "$pid" 2>/dev/null && alive=1; done; [[ $alive == 0 ]] && break; sleep 0.1; done
 rm -f "$PIDDIR/$PORT.pid"
 if holder="$(lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null | head -n1)" && [[ -n "$holder" ]]; then
   echo "port $PORT is still in use by pid $holder ($(ps -p "$holder" -o comm= 2>/dev/null || echo unknown)); pick another --port" >&2
@@ -52,7 +63,7 @@ if [[ $REGISTER == 1 ]]; then
   LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
   "$LSR" -dump 2>/dev/null | sed -n 's/^path: *\(.*Inkwell\.app\) (0x.*/\1/p' | sort -u | while read -r other; do
     bid="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$other/Contents/Info.plist" 2>/dev/null || true)"
-    [[ "$other" != "$APP" && "$other" != /Applications/* && "$bid" == "sh.davis7.inkwell" ]] && "$LSR" -u "$other" 2>/dev/null || true
+    [[ "$other" != "$APP" && "$other" != /Applications/* && ( ! -e "$other" || "$bid" == "sh.davis7.inkwell" ) ]] && "$LSR" -u "$other" 2>/dev/null || true
   done
   "$LSR" -f "$APP"
 fi

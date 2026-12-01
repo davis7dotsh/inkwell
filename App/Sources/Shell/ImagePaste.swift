@@ -12,7 +12,7 @@ enum ImagePaste {
     /// Image files (Finder copy) keep their original bytes/format; raw image data becomes PNG unless it's jpeg/gif/heic.
     static func images(from pb: NSPasteboard) -> [PastedImage]? {
         // Our own ⌘⇧C copy carries its images as file URLs too; pasting it back is a text paste.
-        if pb.availableType(from: [ClipboardExport.marker]) != nil { return nil }
+        if ClipboardExport.isOwnCopy(pb) { return nil }
         let fileURLs = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         if !fileURLs.isEmpty {
             let images = fileURLs.compactMap { url -> PastedImage? in
@@ -42,7 +42,7 @@ enum ImagePaste {
 
     /// Finder-copied files that aren't images (and no text on the pasteboard): their paths, to insert as text.
     static func nonImageFilePaths(from pb: NSPasteboard) -> [String]? {
-        guard pb.availableType(from: [ClipboardExport.marker]) == nil else { return nil }
+        guard !ClipboardExport.isOwnCopy(pb) else { return nil }
         let urls = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         guard !urls.isEmpty else { return nil }
         return urls.map { ($0.path as NSString).abbreviatingWithTildeInPath }
