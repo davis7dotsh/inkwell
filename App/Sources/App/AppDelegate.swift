@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerHotkeys(prefs)
 
         // Open at login defaults to on: register once; after that the user's choice (Settings) sticks.
-        if !env.isIsolated, !prefs.loginItemAutoRegistered {
+        if env.allowsLegacyMigration, !prefs.loginItemAutoRegistered {
             prefs.loginItemAutoRegistered = true
             LoginItem.set(true)
         }

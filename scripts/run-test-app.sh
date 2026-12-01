@@ -45,7 +45,7 @@ victims=""
 for pid in $raw_victims; do if is_our_pid "$pid"; then victims="$victims $pid"; fi; done
 for pid in $victims; do kill "$pid" 2>/dev/null || true; done
 for _ in $(seq 1 30); do alive=0; for pid in $victims; do kill -0 "$pid" 2>/dev/null && alive=1; done; [[ $alive == 0 ]] && break; sleep 0.1; done
-for pid in $victims; do kill -9 "$pid" 2>/dev/null || true; done
+for pid in $victims; do if is_our_pid "$pid"; then kill -9 "$pid" 2>/dev/null || true; fi; done
 for _ in $(seq 1 10); do alive=0; for pid in $victims; do kill -0 "$pid" 2>/dev/null && alive=1; done; [[ $alive == 0 ]] && break; sleep 0.1; done
 rm -f "$PIDDIR/$PORT.pid"
 if holder="$(lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null | head -n1)" && [[ -n "$holder" ]]; then
@@ -82,8 +82,9 @@ if [[ "$served_pid" != "$PID" ]]; then
   kill "$PID" 2>/dev/null || true
   exit 1
 fi
-others="$(pgrep -x Inkwell | grep -vx "$PID" | tr '\n' ' ' || true)"
-[[ -n "${others// /}" ]] && echo "note: other Inkwell running (pids $others) — deeplinks may go there; use --exclusive" >&2
+others=""
+for pid in $(pgrep -x Inkwell 2>/dev/null | grep -vx "$PID" || true); do if is_our_pid "$pid"; then others="$others $pid"; fi; done
+[[ -n "${others// /}" ]] && echo "note: other Inkwell running (pids$others) — deeplinks may go there; use --exclusive" >&2
 cat <<INFO
 pid       $PID
 port      $PORT

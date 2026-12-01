@@ -42,7 +42,7 @@ struct LaunchEnvironment {
     var isAutomation: Bool { automationPort != nil }
 
     /// True for a real user launch using default notes/state/defaults (no test/env overrides).
-    private var allowsLegacyMigration: Bool { !isIsolated && usesDefaultStateRoot && notesDirOverride == nil }
+    var allowsLegacyMigration: Bool { !isIsolated && usesDefaultStateRoot && notesDirOverride == nil }
 
     /// One-shot upgrade from Basic Notes (`sh.davis7.basicnotes`): copies missing preferences (per key) and
     /// per-folder `state.json` (pins, history, frecency) before `Preferences` reads first-launch state.

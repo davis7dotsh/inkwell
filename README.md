@@ -29,7 +29,7 @@ Building needs Xcode, `xcodegen`, `bun`, and network for the first `scripts/fetc
 - Pasted/dropped images go to `<notes folder>/assets/` and are linked relatively. Right-click an image to copy it or remove it from the note (⌘Z restores it).
 - Edited in two places at once? Both versions are kept: the other one becomes `<note-id>-conflict-<HHmmss>.md` next to the original.
 - If a save fails at quit (notes folder gone/unwritable), the text is kept in a recovery folder and comes back as `<note-id>-recovered-….md` on next launch.
-- App state (pins, history, search index) lives in `~/Library/Application Support/Inkwell/`; delete it any time — it rebuilds from the `.md` files. Upgrading from Basic Notes migrates preferences, pins/history, and any unsaved recovery files automatically on first launch (quit and delete `/Applications/Basic Notes.app`, then enable Open at login in Inkwell Settings if desired).
+- App state (pins, history, search index) lives in `~/Library/Application Support/Inkwell/`; the search index rebuilds automatically from the `.md` files (deleting the folder resets pins and history). Upgrading from Basic Notes: quit Basic Notes first, launch Inkwell (it migrates preferences, pins/history, and any unsaved recovery files on first run), then remove the old Basic Notes app and re-enable Open at login in Inkwell Settings if desired.
 
 ## Development
 
