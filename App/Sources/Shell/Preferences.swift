@@ -1,7 +1,7 @@
 import AppKit
 import Observation
 
-/// User settings, persisted in UserDefaults (suite overridable via NBM_DEFAULTS_SUITE).
+/// User settings, persisted in UserDefaults (suite overridable via INKWELL_DEFAULTS_SUITE).
 @Observable
 final class Preferences {
     @ObservationIgnored private let defaults: UserDefaults

@@ -43,10 +43,12 @@ enum ClipboardExport {
     }
 
     /// Marks our own note copies; its data is the original Markdown (pasting it back must not write base64 into a note).
-    static let marker = NSPasteboard.PasteboardType("sh.davis7.basicnotes.note")
+    static let marker = NSPasteboard.PasteboardType("sh.davis7.inkwell.note")
     /// Next to `marker`: JSON `Source` — where the copy's relative image paths live, so a paste into another folder can
     /// bring the images along.
-    static let sourceType = NSPasteboard.PasteboardType("sh.davis7.basicnotes.source")
+    static let sourceType = NSPasteboard.PasteboardType("sh.davis7.inkwell.source")
+    private static let legacyMarker = NSPasteboard.PasteboardType("sh.davis7.basicnotes.note")
+    private static let legacySourceType = NSPasteboard.PasteboardType("sh.davis7.basicnotes.source")
 
     private struct Source: Codable {
         var folder: String
@@ -197,11 +199,16 @@ enum ClipboardExport {
         return .success(())
     }
 
+    static func isOwnCopy(_ pasteboard: NSPasteboard) -> Bool {
+        pasteboard.availableType(from: [marker, legacyMarker]) != nil
+    }
+
     /// Our own copy on the pasteboard (original Markdown + where it came from), else nil.
     static func ownCopy(_ pasteboard: NSPasteboard) -> OwnCopy? {
-        guard pasteboard.availableType(from: [marker]) != nil else { return nil }
-        if let data = pasteboard.data(forType: marker), !data.isEmpty, let text = String(data: data, encoding: .utf8) {
-            let source = pasteboard.data(forType: sourceType).flatMap { try? JSONDecoder().decode(Source.self, from: $0) }
+        guard let found = pasteboard.availableType(from: [marker, legacyMarker]) else { return nil }
+        let matchingSource = found == marker ? sourceType : legacySourceType
+        if let data = pasteboard.data(forType: found), !data.isEmpty, let text = String(data: data, encoding: .utf8) {
+            let source = pasteboard.data(forType: matchingSource).flatMap { try? JSONDecoder().decode(Source.self, from: $0) }
             return OwnCopy(markdown: text, folder: source.map { URL(fileURLWithPath: $0.folder, isDirectory: true) }, images: source?.images ?? [],
                            exported: pasteboard.string(forType: .string))
         }
@@ -389,10 +396,10 @@ enum ClipboardExport {
     /// Relative destination inside the notes folder for an image src (as written), or nil for remote/data/absolute URLs.
     private nonisolated static func localPath(_ src: String) -> String? {
         var s = src.trimmingCharacters(in: .whitespaces)
-        for prefix in ["nbm://notes/", "nbm://app/"] where s.hasPrefix(prefix) { s = String(s.dropFirst(prefix.count)) }
+        for prefix in ["inkwell-app://notes/", "inkwell-app://app/"] where s.hasPrefix(prefix) { s = String(s.dropFirst(prefix.count)) }
         if s.hasPrefix("./") { s = String(s.dropFirst(2)) }
         guard !s.isEmpty, !s.hasPrefix("/"), !s.contains(":") else { return nil }
-        return s  // percent-decoding and `?query`/`#fragment` fallbacks happen in `resolve` (shared with nbm://notes/)
+        return s  // percent-decoding and `?query`/`#fragment` fallbacks happen in `resolve` (shared with inkwell-app://notes/)
     }
 
     /// Character references in an HTML attribute value → text: `&#38;`, `&#x26;`, and named ones (`&amp;`, `&nbsp;`…).

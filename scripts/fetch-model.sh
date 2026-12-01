@@ -2,11 +2,11 @@
 # Fetch the bundled on-device embedding model into App/Resources/Models/<name>/ (gitignored).
 # Idempotent: a fast no-op when the files are present and verified. No Python/conversion needed: the app runs the
 # BERT forward pass itself (Accelerate) straight from the safetensors weights.
-# Env: NBM_MODEL=<name> to pick another supported model (default e5-small-v2; chosen by tools/SearchEval).
+# Env: INKWELL_MODEL=<name> to pick another supported model (default e5-small-v2; chosen by tools/SearchEval).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-MODEL="${NBM_MODEL:-e5-small-v2}"
+MODEL="${INKWELL_MODEL:-e5-small-v2}"
 case "$MODEL" in
   bge-small-en-v1.5)
     REPO=BAAI/bge-small-en-v1.5; REV=5c38ec7c405ec4b44b94cc5a9bb96e735b38267a

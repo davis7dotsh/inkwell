@@ -24,7 +24,7 @@ enum StoreCheck {
 
     static func run() async {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent("nbm-store-\(UUID().uuidString)")
+        let dir = fm.temporaryDirectory.appendingPathComponent("inkwell-store-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: dir) }
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         try? "# Alpha\nhello".write(to: dir.appendingPathComponent("alpha.md"), atomically: true, encoding: .utf8)
@@ -187,7 +187,7 @@ enum StoreCheck {
         check(got == ["assetsChanged(assets/ext.png)"], "external asset delete -> assetsChanged: \(got)")
 
         // Folder switch: old folder events stop.
-        let dir2 = fm.temporaryDirectory.appendingPathComponent("nbm-store2-\(UUID().uuidString)")
+        let dir2 = fm.temporaryDirectory.appendingPathComponent("inkwell-store2-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: dir2) }
         store.setFolder(dir2)
         try? "# old".write(to: dir.appendingPathComponent("late.md"), atomically: false, encoding: .utf8)
@@ -201,7 +201,7 @@ enum StoreCheck {
         check(got.count == 200 && got.allSatisfy { $0.hasPrefix("added(burst-") }, "burst of 200 creates -> 200 added (\(got.count))")
 
         print("AppState")
-        let sdir = fm.temporaryDirectory.appendingPathComponent("nbm-state-\(UUID().uuidString)")
+        let sdir = fm.temporaryDirectory.appendingPathComponent("inkwell-state-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: sdir) }
         var st = AppState(directory: sdir)
         st.togglePin("a"); st.togglePin("b"); st.togglePin("c"); st.togglePin("b")

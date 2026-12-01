@@ -23,14 +23,14 @@ final class MenuBar: NSObject, NSMenuDelegate {
         if let button = statusItem.button {
             let image = NSImage(named: "StatusIcon")
             image?.isTemplate = true
-            image?.accessibilityDescription = "Basic Notes"
+            image?.accessibilityDescription = "Inkwell"
             button.image = image
         }
         let menu = NSMenu()
         menu.delegate = self
         let searchItem = NSMenuItem(title: "Search Notes", action: #selector(search), keyEquivalent: "")
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(settings), keyEquivalent: ",")
-        let quitItem = NSMenuItem(title: "Quit Basic Notes", action: #selector(quit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "Quit Inkwell", action: #selector(quit), keyEquivalent: "q")
         for item in [toggleItem, newItem, searchItem, settingsItem, quitItem] { item.target = self }
         menu.items = [toggleItem, newItem, searchItem, .separator(), settingsItem, .separator(), quitItem]
         statusItem.menu = menu

@@ -5,7 +5,7 @@ type Handler = { postMessage(msg: unknown): Promise<unknown> }
 declare global {
   interface Window {
     webkit?: { messageHandlers?: { bridge?: Handler } }
-    __nbm?: WebAPI
+    __inkwell?: WebAPI
   }
 }
 
@@ -20,7 +20,7 @@ export async function send<T = unknown>(msg: ToSwift): Promise<T> {
 }
 
 export function installWebAPI(api: WebAPI) {
-  window.__nbm = api
+  window.__inkwell = api
 }
 
 export type { FromSwift, ToSwift }

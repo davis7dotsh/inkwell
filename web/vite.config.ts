@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 
-// Output goes straight into the app bundle's resources. Served inside WKWebView via nbm://app/
+// Output goes straight into the app bundle's resources. Served inside WKWebView via inkwell-app://app/
 export default defineConfig({
   base: './',
   build: {

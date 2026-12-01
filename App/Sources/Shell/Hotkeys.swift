@@ -10,7 +10,7 @@ final class Hotkeys {
     private var bindings: [(KeyCombo, () -> Void)] = []
     private var handlerInstalled = false
     private var suspended = false
-    private static let signature: OSType = 0x4E42_4D48  // 'NBMH'
+    private static let signature: OSType = 0x494E_4B57  // 'INKW'
     /// Combos from the last registration that won't fire: Carbon refused them or the system owns them
     /// (Spotlight, screenshots, Mission Control… — RegisterEventHotKey "succeeds" for those but never fires).
     private(set) var unavailable: Set<KeyCombo> = []

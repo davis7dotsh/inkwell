@@ -113,7 +113,7 @@ if args.contains("--fuzz") {
         ("w-title", String(repeating: "Very long title ", count: 500)), ("w-fts", "# \"quotes\" AND OR NOT NEAR(a b) * ^ -x col:val"),
     ]
     for (id, c) in extras { weird.append(IndexedNote(id: id, content: c, modified: Date())) }
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("nbm-fuzz-\(UUID().uuidString)")
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("inkwell-fuzz-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: dir) }
     let svc = SearchService(indexDirectory: dir, modelDirectory: modelDir)
     var t = clock.now
@@ -175,7 +175,7 @@ if args.contains("--fuzz") {
     print("fuzz done")
     exit(0)
 }
-let indexDir = FileManager.default.temporaryDirectory.appendingPathComponent("nbm-eval-\(UUID().uuidString)")
+let indexDir = FileManager.default.temporaryDirectory.appendingPathComponent("inkwell-eval-\(UUID().uuidString)")
 defer { try? FileManager.default.removeItem(at: indexDir) }
 
 print("notes: \(notes.count)  model: \(modelDir?.lastPathComponent ?? "none")")
@@ -222,7 +222,7 @@ let edgeNotes: [IndexedNote] = [
                 modified: Date().addingTimeInterval(-40 * 86_400)),
     IndexedNote(id: "edge-long", content: "# Long review\n\n" + (0..<5000).map {
         String(format: "Line %04d: long note sample with **bold** text and an ordinary sentence for scrolling.\n", $0)
-    }.joined() + "\nthe marmalade epilogue finale\nNBM_END_SENTINEL_8429\n", modified: Date().addingTimeInterval(-3 * 86_400)),
+    }.joined() + "\nthe marmalade epilogue finale\nINKWELL_END_SENTINEL_8429\n", modified: Date().addingTimeInterval(-3 * 86_400)),
     // A pasted screenshot and nothing else: no prose to match, so it must never ride along as a semantic extra.
     IndexedNote(id: "edge-image-only", content: "![](assets/paste-20261026-021500.png)\n", modified: Date().addingTimeInterval(-1 * 86_400)),
     // The same, reference-style: the definition line is markup, not prose.
@@ -443,7 +443,7 @@ do {
         ("- #hashtag in list", "#hashtag in list"),
     ]
     var bad = titles.filter { NoteTitle.from($0.0) != $0.1 }.map { "title \($0.0.debugDescription): \(NoteTitle.from($0.0).debugDescription)" }
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("nbm-titles-\(UUID().uuidString)")
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("inkwell-titles-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: dir) }
     let svc = SearchService(indexDirectory: dir, modelDirectory: nil)
     let snippets: [(String, String)] = [
@@ -520,7 +520,7 @@ if scale > 0, !notes.isEmpty {
         IndexedNote(id: "synth-\(i)", content: (0..<Int.random(in: 3...40, using: &rng)).map { _ in lines.randomElement(using: &rng)! }.joined(separator: "\n"),
                     modified: Date().addingTimeInterval(-Double.random(in: 0...(400 * 86_400), using: &rng)))
     }
-    let bigDir = FileManager.default.temporaryDirectory.appendingPathComponent("nbm-eval-big-\(UUID().uuidString)")
+    let bigDir = FileManager.default.temporaryDirectory.appendingPathComponent("inkwell-eval-big-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: bigDir) }
     let big = SearchService(indexDirectory: bigDir, modelDirectory: nil)
     let tb = clock.now

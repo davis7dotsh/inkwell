@@ -1,4 +1,4 @@
-name: BasicNotes
+name: Inkwell
 options:
   bundleIdPrefix: sh.davis7
   deploymentTarget:
@@ -16,7 +16,7 @@ settings:
     ENABLE_HARDENED_RUNTIME: NO
     OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -DACCELERATE_NEW_LAPACK"
 targets:
-  BasicNotes:
+  Inkwell:
     type: application
     platform: macOS
     sources:
@@ -34,24 +34,24 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Basic Notes
-        CFBundleName: BasicNotes
+        CFBundleDisplayName: Inkwell
+        CFBundleName: Inkwell
         CFBundleShortVersionString: "0.1.1"
         CFBundleVersion: "3"
         LSUIElement: true
         LSMinimumSystemVersion: "15.0"
         NSHumanReadableCopyright: ""
         CFBundleURLTypes:
-          - CFBundleURLName: sh.davis7.basicnotes
-            CFBundleURLSchemes: [basicnotes]
+          - CFBundleURLName: sh.davis7.inkwell
+            CFBundleURLSchemes: [inkwell]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: sh.davis7.basicnotes
-        PRODUCT_NAME: BasicNotes
-        INFOPLIST_KEY_CFBundleDisplayName: Basic Notes
+        PRODUCT_BUNDLE_IDENTIFIER: sh.davis7.inkwell
+        PRODUCT_NAME: Inkwell
+        INFOPLIST_KEY_CFBundleDisplayName: Inkwell
         ASSETCATALOG_COMPILER_APPICON_NAME: Moonstone
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        CODE_SIGN_ENTITLEMENTS: App/BasicNotes.entitlements
+        CODE_SIGN_ENTITLEMENTS: App/Inkwell.entitlements
         ENABLE_APP_SANDBOX: NO
   # Store/Search eval harness (owned by the Store/Search agent): scripts/eval.sh
   SearchEval:

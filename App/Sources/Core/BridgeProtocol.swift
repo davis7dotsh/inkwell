@@ -2,10 +2,10 @@ import Foundation
 
 // Mirror of web/src/bridge/protocol.ts. Keep both in sync.
 // JS -> Swift arrives via WKScriptMessageHandlerWithReply named "bridge".
-// Swift -> JS is delivered by evaluating `window.__nbm.receive(<json>)`.
-// Request/response calls into JS use callAsyncJavaScript: `await window.__nbm.flush()` and
-// `return window.__nbm.applyExternal(id, content)` (Bool: true = applied, false = editor dirty, keep editor),
-// `window.__nbm.discardPendingSaves()` (before swapping folders after carrying an unsaved buffer).
+// Swift -> JS is delivered by evaluating `window.__inkwell.receive(<json>)`.
+// Request/response calls into JS use callAsyncJavaScript: `await window.__inkwell.flush()` and
+// `return window.__inkwell.applyExternal(id, content)` (Bool: true = applied, false = editor dirty, keep editor),
+// `window.__inkwell.discardPendingSaves()` (before swapping folders after carrying an unsaved buffer).
 
 typealias NoteID = String
 

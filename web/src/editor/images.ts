@@ -15,7 +15,7 @@ const MAX_H = 420
 declare global {
   interface Window {
     /** Browser mock only: relative asset path -> data URL. */
-    __nbmMockAssets?: Map<string, string>
+    __inkwellMockAssets?: Map<string, string>
   }
 }
 
@@ -80,20 +80,20 @@ export function bumpAssets(paths: string[]) {
   }
 }
 
-/** Markdown keeps `assets/foo.png`; the webview loads it from the notes folder via the nbm:// scheme
+/** Markdown keeps `assets/foo.png`; the webview loads it from the notes folder via the inkwell-app:// scheme
  *  (the handler percent-decodes the URL path, so it sees exactly `assetPath(src)`). */
 export function resolveAsset(src: string, folder = folderKey, rev = revision(src, folder)) {
   if (!isRelative(src)) return src
   const path = assetPath(src)
-  if (!isNative()) return window.__nbmMockAssets?.get(path) ?? path
+  if (!isNative()) return window.__inkwellMockAssets?.get(path) ?? path
   // `?f=`/`&r=` only bust caches (across folders / after the file changed); the scheme handler resolves the URL path alone.
   const params = [folder ? `f=${encodeURIComponent(folder)}` : '', rev ? `r=${rev}` : ''].filter(Boolean).join('&')
-  return `nbm://notes/${path.split('/').map(encodeURIComponent).join('/')}${params ? `?${params}` : ''}`
+  return `inkwell-app://notes/${path.split('/').map(encodeURIComponent).join('/')}${params ? `?${params}` : ''}`
 }
 
 // ---- natural-size cache so re-rendered images reserve their exact space (no jumps after first load) ----
 type Size = { w: number; h: number }
-const SIZE_KEY = 'nbm.imageSizes'
+const SIZE_KEY = 'inkwell.imageSizes'
 const sizes: Map<string, Size> = (() => {
   try {
     const raw = localStorage.getItem(SIZE_KEY)

@@ -1,6 +1,6 @@
 import AppKit
 
-let app = NBMApplication.shared
+let app = InkwellApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
 app.setActivationPolicy(.accessory)

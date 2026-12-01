@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// Minimal HTTP/1.1 server on 127.0.0.1 (one request per connection). Only started when NBM_AUTOMATION=1.
+/// Minimal HTTP/1.1 server on 127.0.0.1 (one request per connection). Only started when INKWELL_AUTOMATION=1.
 final class HTTPServer {
     struct Request {
         var method: String

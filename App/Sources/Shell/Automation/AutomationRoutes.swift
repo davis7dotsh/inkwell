@@ -48,7 +48,7 @@ final class AutomationRoutes {
         let f = panel.panel.frame
         let probe = """
         const ed = document.querySelector('.cm-editor');
-        const custom = window.__nbm && typeof window.__nbm.debugState === 'function' ? window.__nbm.debugState() : null;
+        const custom = window.__inkwell && typeof window.__inkwell.debugState === 'function' ? window.__inkwell.debugState() : null;
         return {
           hasFocus: document.hasFocus(),
           editorFocused: !!(ed && ed.classList.contains('cm-focused')),
@@ -244,7 +244,7 @@ final class AutomationRoutes {
             NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0.05)
             return .json(["ok": true, "quitting": true])
         case "url":
-            guard let raw = value as? String, let url = URL(string: raw) else { return .error("url needs value: basicnotes://…") }
+            guard let raw = value as? String, let url = URL(string: raw) else { return .error("url needs value: inkwell://…") }
             URLRoutes.handle(url, coordinator: coordinator)
         default:
             return .error("unknown action \(name); use toggle|show|hide|new|search|open|settings|closeSettings|setVim|setHideFromCapture|setNotesDir|setToggleHotkey|setNewNoteHotkey|reload|url|quit")

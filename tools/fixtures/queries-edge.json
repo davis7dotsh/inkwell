@@ -28,14 +28,14 @@
 
   {"q": "zanzibar ferries", "expect": "edge-crlf", "category": "crlf"},
   {"q": "Café ünïcode note", "expect": "edge-crlf", "category": "crlf"},
-  {"q": "NBM_END_SENTINEL_8429", "expect": "edge-long", "category": "long_note"},
+  {"q": "INKWELL_END_SENTINEL_8429", "expect": "edge-long", "category": "long_note"},
   {"q": "Long review", "expect": "edge-long", "category": "long_note"},
   {"q": "marmalade epilogue finale", "expect": "edge-long", "category": "long_note"},
 
   {"q": "call mom about flights", "reject": "book-notes-the-mom-test", "top": 1, "category": "reject"},
   {"q": "force-with-lease", "reject": "lease-renewal", "top": 1, "category": "reject"},
   {"q": "xylophone quantum zebra", "reject": "nginx-blog", "top": 3, "category": "reject"},
-  {"q": "NBM_END_SENTINEL_8429", "allow": ["edge-long"], "category": "lookup_extra"},
+  {"q": "INKWELL_END_SENTINEL_8429", "allow": ["edge-long"], "category": "lookup_extra"},
   {"q": "zanzibar", "allow": ["edge-crlf"], "category": "lookup_extra"},
   {"q": "screenshot", "reject": "edge-image-only", "top": 50, "category": "image_only"},
   {"q": "pasted image", "reject": "edge-image-only", "top": 50, "category": "image_only"},

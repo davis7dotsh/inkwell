@@ -757,7 +757,7 @@ nonisolated final class NoteRegistry: Sendable {
         var tmp = ""
         var fd: Int32 = -1
         for _ in 0..<8 {
-            tmp = dir.appendingPathComponent(".nbm-\(NoteStore.randomSuffix(10)).tmp").path
+            tmp = dir.appendingPathComponent(".inkwell-\(NoteStore.randomSuffix(10)).tmp").path
             fd = Darwin.open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode)
             if fd >= 0 || errno != EEXIST { break }
         }
@@ -844,7 +844,7 @@ nonisolated final class FolderWatcher: @unchecked Sendable {
     private let root: String
     private let registry: NoteRegistry
     private let emit: @Sendable ([StoreEvent]) -> Void
-    private let queue = DispatchQueue(label: "nbm.store.watcher", qos: .utility)
+    private let queue = DispatchQueue(label: "inkwell.store.watcher", qos: .utility)
     private var stream: FSEventStreamRef?
     // Queue-confined state.
     private var pendingRemovals: [NoteID: (entry: NoteRegistry.Entry, deadline: DispatchTime)] = [:]

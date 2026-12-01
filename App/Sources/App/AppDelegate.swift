@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "WebAutomaticSpellingCorrectionEnabled": false,
             "WebAutomaticLinkDetectionEnabled": false,
         ])
-        // Handle URLs from launch onward (Raycast `open -g basicnotes://toggle`).
+        // Handle URLs from launch onward (Raycast `open -g inkwell://toggle`).
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(handleGetURL(_:withReplyEvent:)),
             forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let env = LaunchEnvironment.current()
+        env.migrateLegacyBasicNotesIfNeeded()
         let prefs = Preferences(defaults: env.defaults, notesFolderOverride: env.notesDirOverride)
         try? FileManager.default.createDirectory(at: prefs.notesFolder, withIntermediateDirectories: true)
         let firstLaunch = prefs.isFirstLaunch
@@ -49,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registerHotkeys(prefs)
 
         // Open at login defaults to on: register once; after that the user's choice (Settings) sticks.
-        if !env.isIsolated, !prefs.loginItemAutoRegistered {
+        if env.allowsLegacyMigration, !prefs.loginItemAutoRegistered {
             prefs.loginItemAutoRegistered = true
             LoginItem.set(true)
         }

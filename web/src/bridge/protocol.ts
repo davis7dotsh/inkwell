@@ -1,7 +1,7 @@
 // Swift <-> JS bridge contract. Mirror: App/Sources/Core/BridgeProtocol.swift
 // Keep this thin. Every JS->Swift message goes through `window.webkit.messageHandlers.bridge.postMessage(msg)`
 // (WKScriptMessageHandlerWithReply), which resolves with the reply value or rejects with an error string.
-// Every Swift->JS message is delivered by calling `window.__nbm.receive(msg)`.
+// Every Swift->JS message is delivered by calling `window.__inkwell.receive(msg)`.
 
 /** Stable note id = filename stem, e.g. "2026-10-25-2130-a1b2" (file is `<id>.md` in the notes folder). */
 export type NoteId = string
@@ -167,7 +167,7 @@ export type FromSwift =
   /** A native header button was clicked: open the ⌘K action menu, copy the note (⌘⇧C), or start a new note (⌘N). */
   | { type: 'runAction'; action: 'actions' | 'copyNote' | 'newNote' }
 
-/** Exposed on window.__nbm by the web app. */
+/** Exposed on window.__inkwell by the web app. */
 export type WebAPI = {
   receive(msg: FromSwift): void
   /** Swift awaits this before hide/switch/quit: send any pending save, resolve when done. REJECTS if the save failed (Swift then must not discard the buffer). */
