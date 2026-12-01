@@ -19,7 +19,7 @@ final class WebHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDele
 
     init(resolveNote: @escaping (String) -> URL?, automation: Bool) {
         let config = WKWebViewConfiguration()
-        config.setURLSchemeHandler(SchemeHandler(resolveNote: resolveNote), forURLScheme: "nbm")
+        config.setURLSchemeHandler(SchemeHandler(resolveNote: resolveNote), forURLScheme: "inkwell-app")
         config.suppressesIncrementalRendering = true
         config.preferences.isElementFullscreenEnabled = false
         webView = EditorWebView(frame: .zero, configuration: config)
@@ -44,7 +44,7 @@ final class WebHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDele
 
     func load() {
         isReady = false
-        guard let url = URL(string: "nbm://app/index.html") else { return }
+        guard let url = URL(string: "inkwell-app://app/index.html") else { return }
         webView.load(URLRequest(url: url))
     }
 
@@ -60,7 +60,7 @@ final class WebHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDele
             Log.error("encode failed: \(Self.describe(message))")
             return
         }
-        webView.evaluateJavaScript("window.__nbm && window.__nbm.receive(\(json))") { _, error in
+        webView.evaluateJavaScript("window.__inkwell && window.__inkwell.receive(\(json))") { _, error in
             if let error { Log.error("receive failed: \(error.localizedDescription)") }
         }
     }
@@ -79,7 +79,7 @@ final class WebHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDele
         guard isReady else { return .notReady }
         let result: Result<Void, BridgeError>? = await withTimeout(timeout) { [webView] in
             do {
-                _ = try await webView.callAsyncJavaScript("if (window.__nbm) await window.__nbm.flush(); return true", contentWorld: .page)
+                _ = try await webView.callAsyncJavaScript("if (window.__inkwell) await window.__inkwell.flush(); return true", contentWorld: .page)
                 return .success(())
             } catch {
                 return .failure(BridgeError(Self.jsErrorMessage(error)))
@@ -101,7 +101,7 @@ final class WebHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDele
         guard isReady else { return }
         let done: Bool? = await withTimeout(1.5) { [webView] in
             (try? await webView.callAsyncJavaScript(
-                "if (window.__nbm && window.__nbm.discardPendingSaves) { window.__nbm.discardPendingSaves(); return true } return false",
+                "if (window.__inkwell && window.__inkwell.discardPendingSaves) { window.__inkwell.discardPendingSaves(); return true } return false",
                 contentWorld: .page)) as? Bool ?? false
         }
         if done != true { Log.warn("discardPendingSaves unavailable or timed out") }
@@ -123,7 +123,7 @@ final class WebHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDele
         guard isReady else { return nil }
         return await withTimeout(1.5) { [webView] in
             (try? await webView.callAsyncJavaScript(
-                "return window.__nbm ? window.__nbm.applyExternal(id, content) : null",
+                "return window.__inkwell ? window.__inkwell.applyExternal(id, content) : null",
                 arguments: ["id": id, "content": content], contentWorld: .page)) as? Bool
         } ?? nil
     }
@@ -175,7 +175,7 @@ final class WebHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDele
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
-        if url.scheme == "nbm" { return .allow }
+        if url.scheme == "inkwell-app" { return .allow }
         // Never navigate the editor away; links open externally via the openURL bridge message.
         if action.navigationType == .linkActivated, ["http", "https", "mailto"].contains(url.scheme ?? "") {
             NSWorkspace.shared.open(url)

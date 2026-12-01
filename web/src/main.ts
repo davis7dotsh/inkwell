@@ -754,4 +754,4 @@ installWebAPI({ receive, flush, applyExternal, discardPendingSaves })
 void send({ type: 'ready' })
 
 // Dev-only handle for scripted testing in the browser.
-if (import.meta.env.DEV) Object.assign(window, { __nbmView: view, __nbmImages: images })
+if (import.meta.env.DEV) Object.assign(window, { __inkwellView: view, __inkwellImages: images })

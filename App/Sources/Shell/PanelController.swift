@@ -65,7 +65,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func forceKey(_ on: Bool) {
         guard panel.forceKey != on else { return }
         panel.forceKey = on
-        (NSApp as? NBMApplication)?.forcedKeyWindow = on ? panel : nil
+        (NSApp as? InkwellApplication)?.forcedKeyWindow = on ? panel : nil
         // WebKit recomputes its focus/active state from these notifications.
         NotificationCenter.default.post(name: on ? NSWindow.didBecomeKeyNotification : NSWindow.didResignKeyNotification, object: panel)
         Log.debug("forced key \(on ? "on" : "off") (session can't make the panel key)")
@@ -147,7 +147,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.hasShadow = true
         panel.isMovableByWindowBackground = false
         panel.minSize = minSize
-        panel.title = "Basic Notes"
+        panel.title = "Inkwell"
         return panel
     }
 

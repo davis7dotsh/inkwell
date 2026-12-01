@@ -43,10 +43,10 @@ enum ClipboardExport {
     }
 
     /// Marks our own note copies; its data is the original Markdown (pasting it back must not write base64 into a note).
-    static let marker = NSPasteboard.PasteboardType("sh.davis7.basicnotes.note")
+    static let marker = NSPasteboard.PasteboardType("sh.davis7.inkwell.note")
     /// Next to `marker`: JSON `Source` — where the copy's relative image paths live, so a paste into another folder can
     /// bring the images along.
-    static let sourceType = NSPasteboard.PasteboardType("sh.davis7.basicnotes.source")
+    static let sourceType = NSPasteboard.PasteboardType("sh.davis7.inkwell.source")
 
     private struct Source: Codable {
         var folder: String
@@ -389,10 +389,10 @@ enum ClipboardExport {
     /// Relative destination inside the notes folder for an image src (as written), or nil for remote/data/absolute URLs.
     private nonisolated static func localPath(_ src: String) -> String? {
         var s = src.trimmingCharacters(in: .whitespaces)
-        for prefix in ["nbm://notes/", "nbm://app/"] where s.hasPrefix(prefix) { s = String(s.dropFirst(prefix.count)) }
+        for prefix in ["inkwell-app://notes/", "inkwell-app://app/"] where s.hasPrefix(prefix) { s = String(s.dropFirst(prefix.count)) }
         if s.hasPrefix("./") { s = String(s.dropFirst(2)) }
         guard !s.isEmpty, !s.hasPrefix("/"), !s.contains(":") else { return nil }
-        return s  // percent-decoding and `?query`/`#fragment` fallbacks happen in `resolve` (shared with nbm://notes/)
+        return s  // percent-decoding and `?query`/`#fragment` fallbacks happen in `resolve` (shared with inkwell-app://notes/)
     }
 
     /// Character references in an HTML attribute value → text: `&#38;`, `&#x26;`, and named ones (`&amp;`, `&nbsp;`…).

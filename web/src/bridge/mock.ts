@@ -9,7 +9,7 @@ type MockNote = { content: string; modified: number }
 
 declare global {
   interface Window {
-    __nbmMock?: {
+    __inkwellMock?: {
       notes: Map<NoteId, MockNote>
       log: ToSwift[]
       current: () => NoteId
@@ -25,7 +25,7 @@ const params = new URLSearchParams(location.search)
 const H = 3_600_000
 const now = Date.now()
 
-const assets = (window.__nbmMockAssets ??= new Map<string, string>())
+const assets = (window.__inkwellMockAssets ??= new Map<string, string>())
 
 function demoImage(w: number, h: number, hue: number) {
   const c = document.createElement('canvas')
@@ -152,9 +152,9 @@ let current: NoteId = params.get('note') ?? '2026-10-25-2130-demo'
 if (params.has('firstrun')) notes.clear()
 let vimEnabled = params.has('vim')
 
-const deliver = (msg: FromSwift) => setTimeout(() => window.__nbm?.receive(msg), 0)
+const deliver = (msg: FromSwift) => setTimeout(() => window.__inkwell?.receive(msg), 0)
 const mock = { notes, log, current: () => current, deliver, fail: { save: false, delete: false }, clipboard: '' }
-window.__nbmMock = mock
+window.__inkwellMock = mock
 
 const pinIndex = (id: NoteId) => {
   const i = pins.indexOf(id)

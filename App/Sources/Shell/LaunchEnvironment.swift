@@ -2,13 +2,13 @@ import CryptoKit
 import Foundation
 
 /// Process-level configuration. Env overrides keep test runs isolated from real data:
-/// NBM_NOTES_DIR, NBM_STATE_DIR, NBM_DEFAULTS_SUITE, NBM_AUTOMATION=1, NBM_AUTOMATION_PORT.
+/// INKWELL_NOTES_DIR, INKWELL_STATE_DIR, INKWELL_DEFAULTS_SUITE, INKWELL_AUTOMATION=1, INKWELL_AUTOMATION_PORT.
 struct LaunchEnvironment {
     var notesDirOverride: URL?
     var stateRoot: URL
     var defaults: UserDefaults
     var automationPort: UInt16?
-    /// Dev/test run (NBM_AUTOMATION=1 or a custom defaults suite): don't touch system-wide state like login items.
+    /// Dev/test run (INKWELL_AUTOMATION=1 or a custom defaults suite): don't touch system-wide state like login items.
     var isIsolated = false
 
     static func current() -> LaunchEnvironment {
@@ -18,14 +18,14 @@ struct LaunchEnvironment {
         }
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        let suite = env["NBM_DEFAULTS_SUITE"].flatMap { $0.isEmpty ? nil : UserDefaults(suiteName: $0) }
-        let automation = env["NBM_AUTOMATION"] == "1"
+        let suite = env["INKWELL_DEFAULTS_SUITE"].flatMap { $0.isEmpty ? nil : UserDefaults(suiteName: $0) }
+        let automation = env["INKWELL_AUTOMATION"] == "1"
         return LaunchEnvironment(
-            notesDirOverride: path("NBM_NOTES_DIR"),
-            stateRoot: path("NBM_STATE_DIR") ?? appSupport.appendingPathComponent("BasicNotes", isDirectory: true),
+            notesDirOverride: path("INKWELL_NOTES_DIR"),
+            stateRoot: path("INKWELL_STATE_DIR") ?? appSupport.appendingPathComponent("Inkwell", isDirectory: true),
             defaults: suite ?? .standard,
-            automationPort: automation ? UInt16(env["NBM_AUTOMATION_PORT"] ?? "") ?? 47823 : nil,
-            isIsolated: automation || !(env["NBM_DEFAULTS_SUITE"] ?? "").isEmpty)
+            automationPort: automation ? UInt16(env["INKWELL_AUTOMATION_PORT"] ?? "") ?? 47823 : nil,
+            isIsolated: automation || !(env["INKWELL_DEFAULTS_SUITE"] ?? "").isEmpty)
     }
 
     var isAutomation: Bool { automationPort != nil }
@@ -35,7 +35,7 @@ struct LaunchEnvironment {
     /// root so isolated (test) instances never import each other's text. Launch imports from all of them.
     var recoveryDirectories: [URL] {
         let fm = FileManager.default
-        let bundle = Bundle.main.bundleIdentifier ?? "sh.davis7.basicnotes"
+        let bundle = Bundle.main.bundleIdentifier ?? "sh.davis7.inkwell"
         let key = Self.key(stateRoot.standardizedFileURL.path)
         var dirs = [stateRoot.appendingPathComponent("recovery", isDirectory: true)]
         if let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first {

@@ -48,7 +48,7 @@ type VimActions = {
   joinLines: ActionFn
   continuePaste(...args: [...Parameters<ActionFn>, text: string, register: VimRegister]): void
 }
-Vim.defineAction('nbmOpenLine', function (this: VimActions, cm, actionArgs, vim) {
+Vim.defineAction('inkwellOpenLine', function (this: VimActions, cm, actionArgs, vim) {
   const view = cm.cm6
   // The opened line belongs to the insert session that follows (one undo step, like Vim).
   if (view) beginInsertSession(cm, view)
@@ -59,7 +59,7 @@ Vim.defineAction('nbmOpenLine', function (this: VimActions, cm, actionArgs, vim)
   this.enterInsertMode(cm, { repeat: actionArgs.repeat }, vim)
 })
 for (const [keys, after] of [['o', true], ['O', false]] as const) {
-  Vim.mapCommand(keys, 'action', 'nbmOpenLine', { after }, { isEdit: true, interlaceInsertRepeat: true, context: 'normal' })
+  Vim.mapCommand(keys, 'action', 'inkwellOpenLine', { after }, { isEdit: true, interlaceInsertRepeat: true, context: 'normal' })
 }
 
 // ---- one undo step per insert session ----
@@ -332,7 +332,7 @@ Vim.multiSelectHandleKey = (cm, key, origin) => {
 const insertHere = { keys: '', type: 'action' as const, action: 'enterInsertMode', actionArgs: { insertAt: 'inplace' } }
 /** Insert `insertRight` columns right of the cursor (a block `A`'s width; a shorter line is padded out to it). */
 let insertRight = 0
-Vim.defineAction('nbmInsertRight', function (this: VimActions, cm, _actionArgs, vim) {
+Vim.defineAction('inkwellInsertRight', function (this: VimActions, cm, _actionArgs, vim) {
   const view = cm.cm6
   if (!view) return
   const head = view.state.selection.main.head
@@ -346,7 +346,7 @@ Vim.defineAction('nbmInsertRight', function (this: VimActions, cm, _actionArgs, 
  *  a `$` block's) is deleted again from the cursor — a line ending at or left of its column keeps its text — and the keys
  *  replay on the first line. */
 let changeBlock = { height: 0, width: 1, toEnd: false }
-Vim.defineAction('nbmChangeBlock', function (this: VimActions, cm, _actionArgs, vim) {
+Vim.defineAction('inkwellChangeBlock', function (this: VimActions, cm, _actionArgs, vim) {
   const view = cm.cm6
   if (!view) return
   const { doc } = view.state
@@ -459,7 +459,7 @@ const countedGoal = new WeakMap<object, number>()
 type BlockDelete = 'char' | 'forward' | 'word' | 'line'
 const blockDeletes: Record<string, BlockDelete> = { '<BS>': 'char', '<Del>': 'forward', '<C-w>': 'word', '<C-u>': 'line' }
 /** `.` replays these (the dependency records Backspace and Delete itself). */
-const replayKeys: Partial<Record<BlockDelete, string>> = { word: 'nbmDeleteWordBefore', line: 'nbmDeleteLineBefore' }
+const replayKeys: Partial<Record<BlockDelete, string>> = { word: 'inkwellDeleteWordBefore', line: 'inkwellDeleteLineBefore' }
 
 /** Vim's ⌃W start in `text` from offset `col`, not before `stop`: back over blanks, then over one class of characters. */
 function wordStart(text: string, col: number, stop: number) {
@@ -683,11 +683,11 @@ function oneLineRedo(vim: Parameters<ActionFn>[2]) {
   if (block?.toEnd) vim.lastEditActionCommand = { ...insertHere, actionArgs: { insertAt: 'eol' } }
   else if (block?.append) {
     insertRight = block.append
-    vim.lastEditActionCommand = { ...insertHere, action: 'nbmInsertRight' }
+    vim.lastEditActionCommand = { ...insertHere, action: 'inkwellInsertRight' }
   } else if (sel?.visualBlock) {
     const [left, right] = [Math.min(sel.anchor.ch, sel.head.ch), Math.max(sel.anchor.ch, sel.head.ch)]
     changeBlock = { height: Math.abs(sel.head.line - sel.anchor.line), width: right - left + 1, toEnd: !Number.isFinite(right) }
-    vim.lastEditActionCommand = { ...insertHere, action: 'nbmChangeBlock' }
+    vim.lastEditActionCommand = { ...insertHere, action: 'inkwellChangeBlock' }
   }
 }
 
@@ -1323,7 +1323,7 @@ const putsAsBlock = (vim: Parameters<ActionFn>[2], reg: VimRegister) => {
 // one to the same column), or a block as wide and tall — deleted into the unnamed register (Visual `P`'s: the black hole).
 type PutRedo = { mode: 'char' | 'line' | 'block'; lines: number; chars: number; lastCh: number; keep: boolean }
 let putRedo: PutRedo | null = null
-const redoPutCommand = { keys: '', type: 'action' as const, action: 'nbmRedoVisualPut' }
+const redoPutCommand = { keys: '', type: 'action' as const, action: 'inkwellRedoVisualPut' }
 
 /** `keep`: Visual `P`, whose redo deletes into the black hole (the registers stay, as Vim). */
 function recordPutRedo(vim: Parameters<ActionFn>[2], keep: boolean) {
@@ -1335,7 +1335,7 @@ function recordPutRedo(vim: Parameters<ActionFn>[2], keep: boolean) {
   Vim.getVimGlobalState_().macroModeState.lastInsertModeChanges.visualBlock = 0
 }
 
-Vim.defineAction('nbmRedoVisualPut', (cm) => {
+Vim.defineAction('inkwellRedoVisualPut', (cm) => {
   const view = cm.cm6
   const r = putRedo
   if (!view || !r) return
@@ -1374,7 +1374,7 @@ function deleteForEmptyPut(cm: Parameters<ActionFn>[0], vim: Parameters<ActionFn
   Vim.handleKey(cm, 'd', 'mapping')
 }
 
-Vim.defineAction('nbmPaste', function (this: VimActions, cm, actionArgs, vim) {
+Vim.defineAction('inkwellPaste', function (this: VimActions, cm, actionArgs, vim) {
   const view = cm.cm6
   const reg = registers.getRegister(actionArgs.registerName)
   if (vim.visualMode && !reg.toString()) return deleteForEmptyPut(cm, vim, keepsRegister(actionArgs))
@@ -1433,22 +1433,22 @@ function putRegister(actions: VimActions, cm: Parameters<ActionFn>[0], actionArg
   toClipboard(u, undefined, readsClipboard(reg))
 }
 for (const [keys, after] of [['p', true], ['P', false]] as const) {
-  for (const context of ['normal', 'visual']) Vim.mapCommand(keys, 'action', 'nbmPaste', { after, isEdit: true }, { isEdit: true, context })
+  for (const context of ['normal', 'visual']) Vim.mapCommand(keys, 'action', 'inkwellPaste', { after, isEdit: true }, { isEdit: true, context })
 }
 // `.` in Visual mode does nothing in Vim (the selection stays): the dependency replays the last change over it.
-Vim.defineAction('nbmVisualDot', () => {})
-Vim.mapCommand('.', 'action', 'nbmVisualDot', {}, { context: 'visual' })
+Vim.defineAction('inkwellVisualDot', () => {})
+Vim.mapCommand('.', 'action', 'inkwellVisualDot', {}, { context: 'visual' })
 // ---- Visual `J` / `gJ` ----
 // The highlighted lines, at least two (the dependency joins through the line its selection ends on, which is the next one
 // when Visual ends on a line break — see `setSelections` — and joins nothing on one line).
-Vim.defineAction('nbmJoinVisual', function (this: VimActions, cm, actionArgs, vim) {
+Vim.defineAction('inkwellJoinVisual', function (this: VimActions, cm, actionArgs, vim) {
   const [a, b] = [vim.sel.anchor.line, vim.sel.head.line]
   const top = Math.min(a, b)
   cm.setSelection(new CodeMirror.Pos(top, 0), new CodeMirror.Pos(Math.min(cm.lastLine(), Math.max(a, b, top + 1)), 0))
   return this.joinLines(cm, actionArgs, vim)
 })
 for (const [keys, keepSpaces] of [['J', false], ['gJ', true]] as const) {
-  Vim.mapCommand(keys, 'action', 'nbmJoinVisual', { keepSpaces }, { isEdit: true, context: 'visual' })
+  Vim.mapCommand(keys, 'action', 'inkwellJoinVisual', { keepSpaces }, { isEdit: true, context: 'visual' })
 }
 
 // ---- `gp` / `gP` ----
@@ -1460,7 +1460,7 @@ for (const [keys, keepSpaces] of [['J', false], ['gJ', true]] as const) {
 let putChanges: ChangeSet | null = null
 /** While a `gp`/`gP` puts. */
 let puttingToEnd = false
-Vim.defineAction('nbmPasteEnd', function (this: VimActions, cm, actionArgs, vim) {
+Vim.defineAction('inkwellPasteEnd', function (this: VimActions, cm, actionArgs, vim) {
   const view = cm.cm6
   const reg = registers.getRegister(actionArgs.registerName)
   if (view && vim.visualMode && !reg.toString()) return deleteForEmptyPut(cm, vim, false)
@@ -1493,7 +1493,7 @@ Vim.defineAction('nbmPasteEnd', function (this: VimActions, cm, actionArgs, vim)
   view.dispatch({ selection: { anchor: caret } })
 })
 for (const [keys, after] of [['gp', true], ['gP', false]] as const) {
-  for (const context of ['normal', 'visual']) Vim.mapCommand(keys, 'action', 'nbmPasteEnd', { after, isEdit: true }, { isEdit: true, context })
+  for (const context of ['normal', 'visual']) Vim.mapCommand(keys, 'action', 'inkwellPasteEnd', { after, isEdit: true }, { isEdit: true, context })
 }
 
 // Every paste (`p`, `]p`, `:put`) reads its register here, never through navigator.clipboard (see `clipboard`). `]p`/`[p`

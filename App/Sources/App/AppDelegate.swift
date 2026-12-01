@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "WebAutomaticSpellingCorrectionEnabled": false,
             "WebAutomaticLinkDetectionEnabled": false,
         ])
-        // Handle URLs from launch onward (Raycast `open -g basicnotes://toggle`).
+        // Handle URLs from launch onward (Raycast `open -g inkwell://toggle`).
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(handleGetURL(_:withReplyEvent:)),
             forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))

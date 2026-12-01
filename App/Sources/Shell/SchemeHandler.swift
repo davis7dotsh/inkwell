@@ -2,7 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 import WebKit
 
-/// `nbm://app/<path>` → bundled Web/ resources. `nbm://notes/<path>` → files inside the notes folder (images).
+/// `inkwell-app://app/<path>` → bundled Web/ resources. `inkwell-app://notes/<path>` → files inside the notes folder (images).
 final class SchemeHandler: NSObject, WKURLSchemeHandler {
     private let webRoot: URL?
     private let resolveNote: (String) -> URL?

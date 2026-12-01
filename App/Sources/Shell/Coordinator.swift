@@ -1326,7 +1326,7 @@ final class Coordinator {
     private func openURL(_ raw: String) {
         if let url = URL(string: raw), let scheme = url.scheme?.lowercased() {
             if ["http", "https", "mailto"].contains(scheme) { NSWorkspace.shared.open(url); return }
-            if scheme == "nbm", url.host == "notes", let file = store.resolve(relativePath: String(url.path.drop { $0 == "/" })) {
+            if scheme == "inkwell-app", url.host == "notes", let file = store.resolve(relativePath: String(url.path.drop { $0 == "/" })) {
                 NSWorkspace.shared.open(file)
                 return
             }

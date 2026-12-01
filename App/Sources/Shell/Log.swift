@@ -3,7 +3,7 @@ import os
 
 /// os_log + an in-memory ring buffer (served by the automation server at GET /logs).
 enum Log {
-    private static let logger = Logger(subsystem: "sh.davis7.basicnotes", category: "app")
+    private static let logger = Logger(subsystem: "sh.davis7.inkwell", category: "app")
     private static var ring: [String] = []
     private static let capacity = 600
     private static let stamp: DateFormatter = {

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# nbm — drive a running Basic Notes instance started with NBM_AUTOMATION=1 (see docs/automation.md).
-# Port: $NBM_AUTOMATION_PORT (default 47823).
+# inkwell — drive a running Inkwell instance started with INKWELL_AUTOMATION=1 (see docs/automation.md).
+# Port: $INKWELL_AUTOMATION_PORT (default 47823).
 set -euo pipefail
-BASE="http://127.0.0.1:${NBM_AUTOMATION_PORT:-47823}"
+BASE="http://127.0.0.1:${INKWELL_AUTOMATION_PORT:-47823}"
 
 get() { curl -sS --max-time 30 "$BASE$1"; }
 post() { curl -sS --max-time 60 -X POST -H 'Content-Type: application/json' --data-binary "$2" "$BASE$1"; }
@@ -11,26 +11,26 @@ abspath() { [[ $1 = /* ]] && echo "$1" || echo "$PWD/$1"; }
 
 usage() {
   cat <<'USAGE'
-nbm state                      panel/app/note/settings/web state (JSON)
-nbm snap [out.png] [scale]     PNG of the panel (strip + editor); default /tmp/nbm-snap.png
-nbm snap-settings [out.png]    PNG of the settings window (open it with `nbm settings`)
-nbm js "<expr or body>"        evaluate in the page (expressions auto-return; use return/await for bodies)
-nbm key cmd+shift+c            one key combo (cmd/shift/alt/ctrl + key; names: esc return tab space backspace up down left right home end pageup pagedown f1…)
-nbm keys esc j j d d           a sequence of combos
-nbm type "hello\nworld"        type text (\n = return); non-ASCII falls back to insertText
-nbm click X Y [right] [count]  click in panel content coords (top-left origin, points)
-nbm show|hide|toggle|new|search|settings|close-settings|reload|quit
-nbm open <note-id>
-nbm action <name> [value]      raw action (setVim true, setHideFromCapture false, setNotesDir /path, url basicnotes://new)
-nbm vim on|off                 toggle vim mode
-nbm paste-image <file>         put image data on the clipboard (like a screenshot)
-nbm paste-file <file>          put a file URL on the clipboard (like Finder copy)
-nbm set-clipboard "<text>" [html]
-nbm pasteboard [full]          clipboard types/sizes/string/html (+ data-URI image counts)
-nbm resize W H                 resize panel (top-anchored, persisted)
-nbm logs [n]                   recent app log lines
-nbm url basicnotes://toggle  fire a deeplink through LaunchServices (open -g)
-nbm wait [seconds]             wait until the server answers
+inkwell state                      panel/app/note/settings/web state (JSON)
+inkwell snap [out.png] [scale]     PNG of the panel (strip + editor); default /tmp/inkwell-snap.png
+inkwell snap-settings [out.png]    PNG of the settings window (open it with `inkwell settings`)
+inkwell js "<expr or body>"        evaluate in the page (expressions auto-return; use return/await for bodies)
+inkwell key cmd+shift+c            one key combo (cmd/shift/alt/ctrl + key; names: esc return tab space backspace up down left right home end pageup pagedown f1…)
+inkwell keys esc j j d d           a sequence of combos
+inkwell type "hello\nworld"        type text (\n = return); non-ASCII falls back to insertText
+inkwell click X Y [right] [count]  click in panel content coords (top-left origin, points)
+inkwell show|hide|toggle|new|search|settings|close-settings|reload|quit
+inkwell open <note-id>
+inkwell action <name> [value]      raw action (setVim true, setHideFromCapture false, setNotesDir /path, url inkwell://new)
+inkwell vim on|off                 toggle vim mode
+inkwell paste-image <file>         put image data on the clipboard (like a screenshot)
+inkwell paste-file <file>          put a file URL on the clipboard (like Finder copy)
+inkwell set-clipboard "<text>" [html]
+inkwell pasteboard [full]          clipboard types/sizes/string/html (+ data-URI image counts)
+inkwell resize W H                 resize panel (top-anchored, persisted)
+inkwell logs [n]                   recent app log lines
+inkwell url inkwell://toggle       fire a deeplink through LaunchServices (open -g)
+inkwell wait [seconds]             wait until the server answers
 USAGE
 }
 
@@ -38,10 +38,10 @@ cmd="${1:-help}"; shift || true
 case "$cmd" in
   state) get /state ;;
   snap|snapshot)
-    out="${1:-/tmp/nbm-snap.png}"; scale="${2:-1}"
+    out="${1:-/tmp/inkwell-snap.png}"; scale="${2:-1}"
     curl -sS --max-time 30 -f -o "$out" "$BASE/snapshot?scale=$scale" && echo "$out" ;;
   snap-settings)
-    out="${1:-/tmp/nbm-settings.png}"; scale="${2:-1}"
+    out="${1:-/tmp/inkwell-settings.png}"; scale="${2:-1}"
     curl -sS --max-time 30 -f -o "$out" "$BASE/snapshot?scale=$scale&window=settings" && echo "$out" ;;
   js) post /js "$(jq -nc --arg c "$*" '{code:$c}')" ;;
   key) post /key "$(jq -nc --arg c "$1" '{combo:$c}')" ;;
@@ -66,7 +66,7 @@ case "$cmd" in
   url) open -g "$1" ;;
   wait)
     for _ in $(seq 1 $(( ${1:-15} * 10 ))); do curl -s --max-time 1 "$BASE/state" >/dev/null 2>&1 && exit 0; sleep 0.1; done
-    echo "nbm: server not answering at $BASE" >&2; exit 1 ;;
+    echo "inkwell: server not answering at $BASE" >&2; exit 1 ;;
   help|-h|--help) usage ;;
-  *) echo "nbm: unknown command $cmd" >&2; usage >&2; exit 2 ;;
+  *) echo "inkwell: unknown command $cmd" >&2; usage >&2; exit 2 ;;
 esac

@@ -1,4 +1,4 @@
-# Basic Notes — spec
+# Inkwell — spec
 
 Status: **Final** — accepted by Davis on 2026-10-25 ("vim opens in normal, names is fine, hide from capture is toggle start with it off, deeplink yes, and yes", helm T3 thread). This document is the input for a separate implementation stage on servitor, initiated by Davis.
 

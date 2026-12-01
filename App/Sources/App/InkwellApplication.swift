@@ -5,7 +5,7 @@ import AppKit
 /// key-equivalent processing, so ⌘C/⌘V/⌘X would never reach the menu. We route them like an active app would.
 /// Automation: `forcedKeyWindow` also routes input to the panel when the session can't grant key status
 /// (screen locked / display asleep).
-final class NBMApplication: NSApplication {
+final class InkwellApplication: NSApplication {
     weak var forcedKeyWindow: NSWindow?
 
     override func sendEvent(_ event: NSEvent) {

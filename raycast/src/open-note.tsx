@@ -54,7 +54,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action
-                title="Open in Basic Notes"
+                title="Open in Inkwell"
                 icon={Icon.Sidebar}
                 onAction={() => fire(`open?id=${encodeURIComponent(note.id)}`)}
               />

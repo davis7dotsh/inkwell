@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "basic-notes",
-  "title": "Basic Notes",
-  "description": "Toggle, create, search, and open notes in Basic Notes",
+  "name": "inkwell",
+  "title": "Inkwell",
+  "description": "Toggle, create, search, and open notes in Inkwell",
   "icon": "extension-icon.png",
   "author": "bmdavis419",
   "categories": ["Productivity"],
@@ -37,7 +37,7 @@
     {
       "name": "notesFolder",
       "title": "Notes Folder",
-      "description": "Folder Basic Notes keeps notes in",
+      "description": "Folder Inkwell keeps notes in",
       "type": "textfield",
       "default": "~/Notes",
       "required": false

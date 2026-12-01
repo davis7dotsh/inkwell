@@ -10,6 +10,6 @@ DERIVED="${DERIVED:-build/DerivedData}"
 if [[ -z "${SKIP_WEB:-}" ]]; then (cd web && bun install --silent && bun run --silent build >/dev/null); fi
 [[ -x scripts/fetch-model.sh ]] && scripts/fetch-model.sh
 xcodegen generate --quiet
-xcodebuild -project BasicNotes.xcodeproj -scheme BasicNotes -configuration "$CONFIG" \
+xcodebuild -project Inkwell.xcodeproj -scheme Inkwell -configuration "$CONFIG" \
   -derivedDataPath "$DERIVED" -destination 'platform=macOS,arch=arm64' build -quiet "${@:2}"
-echo "built: $DERIVED/Build/Products/$CONFIG/BasicNotes.app"
+echo "built: $DERIVED/Build/Products/$CONFIG/Inkwell.app"

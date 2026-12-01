@@ -52,7 +52,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: hostingController())
-        window.title = "Basic Notes Settings"
+        window.title = "Inkwell Settings"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -117,8 +117,8 @@ private struct SettingsView: View {
                 Toggle("Hide from screen capture", isOn: $prefs.hideFromCapture)
             }
             Section {
-                DeeplinkRow(label: "Toggle", link: "basicnotes://toggle")
-                DeeplinkRow(label: "New note", link: "basicnotes://new")
+                DeeplinkRow(label: "Toggle", link: "inkwell://toggle")
+                DeeplinkRow(label: "New note", link: "inkwell://new")
             }
             Section("Shortcuts") {
                 ForEach(Self.shortcuts, id: \.0) { name, keys in

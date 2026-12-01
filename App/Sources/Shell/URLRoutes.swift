@@ -1,9 +1,9 @@
 import Foundation
 
-/// basicnotes://toggle | show | hide | new | search | settings | open?id=<id>
+/// inkwell://toggle | show | hide | new | search | settings | open?id=<id>
 enum URLRoutes {
     static func handle(_ url: URL, coordinator: Coordinator, openSettings: (() -> Void)? = nil) {
-        guard url.scheme?.lowercased() == "basicnotes" else { return }
+        guard url.scheme?.lowercased() == "inkwell" else { return }
         let action = (url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))).lowercased()
         Log.info("url: \(url.absoluteString)")
         switch action {
