@@ -33,10 +33,14 @@ APP="$(cd "$APP" && pwd)"
 PIDDIR=/tmp/inkwell-test-pids; mkdir -p "$PIDDIR"
 victims="$(lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null || true) $(cat "$PIDDIR/$PORT.pid" 2>/dev/null || true)"
 [[ $EXCLUSIVE == 1 ]] && victims="$victims $(pgrep -x Inkwell 2>/dev/null || true)"
-for pid in $victims; do ps -p "$pid" -o comm= 2>/dev/null | grep -q Inkwell && kill "$pid" 2>/dev/null || true; done
+for pid in $victims; do ps -p "$pid" -o comm= 2>/dev/null | grep -Eq '(^|/)(Inkwell|BasicNotes)$' && kill "$pid" 2>/dev/null || true; done
 for _ in $(seq 1 30); do alive=0; for pid in $victims; do kill -0 "$pid" 2>/dev/null && alive=1; done; [[ $alive == 0 ]] && break; sleep 0.1; done
-for pid in $victims; do ps -p "$pid" -o comm= 2>/dev/null | grep -q Inkwell && kill -9 "$pid" 2>/dev/null || true; done
+for pid in $victims; do ps -p "$pid" -o comm= 2>/dev/null | grep -Eq '(^|/)(Inkwell|BasicNotes)$' && kill -9 "$pid" 2>/dev/null || true; done
 rm -f "$PIDDIR/$PORT.pid"
+if holder="$(lsof -ti "tcp:$PORT" -sTCP:LISTEN 2>/dev/null | head -n1)" && [[ -n "$holder" ]]; then
+  echo "port $PORT is still in use by pid $holder ($(ps -p "$holder" -o comm= 2>/dev/null || echo unknown)); pick another --port" >&2
+  exit 1
+fi
 
 ROOT="$(mktemp -d /tmp/inkwell-test.XXXXXX)"
 NOTES="${NOTES:-$ROOT/notes}"
@@ -47,7 +51,8 @@ if [[ $REGISTER == 1 ]]; then
   # LaunchServices re-registers them whenever they're launched/rebuilt).
   LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
   "$LSR" -dump 2>/dev/null | sed -n 's/^path: *\(.*Inkwell\.app\) (0x.*/\1/p' | sort -u | while read -r other; do
-    [[ "$other" != "$APP" && "$other" != /Applications/* ]] && "$LSR" -u "$other" 2>/dev/null || true
+    bid="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$other/Contents/Info.plist" 2>/dev/null || true)"
+    [[ "$other" != "$APP" && "$other" != /Applications/* && "$bid" == "sh.davis7.inkwell" ]] && "$LSR" -u "$other" 2>/dev/null || true
   done
   "$LSR" -f "$APP"
 fi
@@ -59,6 +64,13 @@ disown "$PID" 2>/dev/null || true
 echo "$PID" > "$PIDDIR/$PORT.pid"
 
 INKWELL_AUTOMATION_PORT="$PORT" "$(dirname "$0")/inkwell" wait 20 || { echo "app log:"; tail -20 "$ROOT/app.log"; exit 1; }
+served_pid="$(INKWELL_AUTOMATION_PORT="$PORT" "$(dirname "$0")/inkwell" state 2>/dev/null | jq -r '.app.pid // empty' 2>/dev/null || true)"
+if [[ "$served_pid" != "$PID" ]]; then
+  echo "port $PORT answered for pid ${served_pid:-unknown}, expected $PID (app log below):" >&2
+  tail -20 "$ROOT/app.log" >&2
+  kill "$PID" 2>/dev/null || true
+  exit 1
+fi
 others="$(pgrep -x Inkwell | grep -vx "$PID" | tr '\n' ' ' || true)"
 [[ -n "${others// /}" ]] && echo "note: other Inkwell running (pids $others) — deeplinks may go there; use --exclusive" >&2
 cat <<INFO

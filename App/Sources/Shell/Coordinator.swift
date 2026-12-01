@@ -378,7 +378,7 @@ final class Coordinator {
     /// or when a note here already holds exactly its text (written there, then the app stopped before removing it).
     private func importRecovery() {
         let fm = FileManager.default
-        let files = env.recoveryDirectories.flatMap { dir in
+        let files = env.recoveryImportDirectories.flatMap { dir in
             ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".md") && !$0.hasPrefix(".") }.sorted()
                 .map { dir.appendingPathComponent($0) }
         }

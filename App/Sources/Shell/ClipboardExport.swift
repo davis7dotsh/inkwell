@@ -47,6 +47,8 @@ enum ClipboardExport {
     /// Next to `marker`: JSON `Source` — where the copy's relative image paths live, so a paste into another folder can
     /// bring the images along.
     static let sourceType = NSPasteboard.PasteboardType("sh.davis7.inkwell.source")
+    private static let legacyMarker = NSPasteboard.PasteboardType("sh.davis7.basicnotes.note")
+    private static let legacySourceType = NSPasteboard.PasteboardType("sh.davis7.basicnotes.source")
 
     private struct Source: Codable {
         var folder: String
@@ -199,9 +201,10 @@ enum ClipboardExport {
 
     /// Our own copy on the pasteboard (original Markdown + where it came from), else nil.
     static func ownCopy(_ pasteboard: NSPasteboard) -> OwnCopy? {
-        guard pasteboard.availableType(from: [marker]) != nil else { return nil }
-        if let data = pasteboard.data(forType: marker), !data.isEmpty, let text = String(data: data, encoding: .utf8) {
-            let source = pasteboard.data(forType: sourceType).flatMap { try? JSONDecoder().decode(Source.self, from: $0) }
+        guard let found = pasteboard.availableType(from: [marker, legacyMarker]) else { return nil }
+        let matchingSource = found == marker ? sourceType : legacySourceType
+        if let data = pasteboard.data(forType: found), !data.isEmpty, let text = String(data: data, encoding: .utf8) {
+            let source = pasteboard.data(forType: matchingSource).flatMap { try? JSONDecoder().decode(Source.self, from: $0) }
             return OwnCopy(markdown: text, folder: source.map { URL(fileURLWithPath: $0.folder, isDirectory: true) }, images: source?.images ?? [],
                            exported: pasteboard.string(forType: .string))
         }

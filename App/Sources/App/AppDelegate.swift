@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let env = LaunchEnvironment.current()
+        env.migrateLegacyBasicNotesIfNeeded()
         let prefs = Preferences(defaults: env.defaults, notesFolderOverride: env.notesDirOverride)
         try? FileManager.default.createDirectory(at: prefs.notesFolder, withIntermediateDirectories: true)
         let firstLaunch = prefs.isFirstLaunch

@@ -4,12 +4,19 @@ import Foundation
 /// Process-level configuration. Env overrides keep test runs isolated from real data:
 /// INKWELL_NOTES_DIR, INKWELL_STATE_DIR, INKWELL_DEFAULTS_SUITE, INKWELL_AUTOMATION=1, INKWELL_AUTOMATION_PORT.
 struct LaunchEnvironment {
+    private static let legacyBundleID = "sh.davis7.basicnotes"
+    private static let legacyStateDirName = "BasicNotes"
+    private static let migratedFlagKey = "migratedFromBasicNotes"
+    private static let legacyPrefKeys = ["notesFolder", "hotkeys", "vimEnabled", "hideFromCapture", "panelGeometry", "pageZoom", "hasLaunched"]
+
     var notesDirOverride: URL?
     var stateRoot: URL
     var defaults: UserDefaults
     var automationPort: UInt16?
     /// Dev/test run (INKWELL_AUTOMATION=1 or a custom defaults suite): don't touch system-wide state like login items.
     var isIsolated = false
+    /// True when `stateRoot` is the default `~/Library/Application Support/Inkwell` directory (no `INKWELL_STATE_DIR`).
+    var usesDefaultStateRoot = true
 
     static func current() -> LaunchEnvironment {
         let env = ProcessInfo.processInfo.environment
@@ -20,28 +27,83 @@ struct LaunchEnvironment {
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         let suite = env["INKWELL_DEFAULTS_SUITE"].flatMap { $0.isEmpty ? nil : UserDefaults(suiteName: $0) }
         let automation = env["INKWELL_AUTOMATION"] == "1"
+        let stateOverride = path("INKWELL_STATE_DIR")
         return LaunchEnvironment(
             notesDirOverride: path("INKWELL_NOTES_DIR"),
-            stateRoot: path("INKWELL_STATE_DIR") ?? appSupport.appendingPathComponent("Inkwell", isDirectory: true),
+            stateRoot: stateOverride ?? appSupport.appendingPathComponent("Inkwell", isDirectory: true),
             defaults: suite ?? .standard,
             automationPort: automation ? UInt16(env["INKWELL_AUTOMATION_PORT"] ?? "") ?? 47823 : nil,
-            isIsolated: automation || !(env["INKWELL_DEFAULTS_SUITE"] ?? "").isEmpty)
+            isIsolated: automation || !(env["INKWELL_DEFAULTS_SUITE"] ?? "").isEmpty,
+            usesDefaultStateRoot: stateOverride == nil)
     }
 
     var isAutomation: Bool { automationPort != nil }
 
+    /// One-shot upgrade from Basic Notes (`sh.davis7.basicnotes`): copies missing preferences and per-folder
+    /// `state.json` (pins, history, frecency) before `Preferences` reads first-launch state. Skipped for isolated runs.
+    func migrateLegacyBasicNotesIfNeeded() {
+        guard !isIsolated, !defaults.bool(forKey: Self.migratedFlagKey) else { return }
+        defaults.set(true, forKey: Self.migratedFlagKey)
+
+        if Self.legacyPrefKeys.allSatisfy({ defaults.object(forKey: $0) == nil }),
+           let legacy = defaults.persistentDomain(forName: Self.legacyBundleID) {
+            var copied = 0
+            for key in Self.legacyPrefKeys where legacy[key] != nil {
+                defaults.set(legacy[key], forKey: key)
+                copied += 1
+            }
+            if copied > 0 {
+                if defaults.object(forKey: "hasLaunched") == nil { defaults.set(true, forKey: "hasLaunched") }
+                Log.info("migration: copied \(copied) preference(s) from \(Self.legacyBundleID)")
+            }
+        }
+
+        guard usesDefaultStateRoot else { return }
+        let fm = FileManager.default
+        let legacyFolders = stateRoot.deletingLastPathComponent()
+            .appendingPathComponent(Self.legacyStateDirName, isDirectory: true)
+            .appendingPathComponent("folders", isDirectory: true)
+        guard let entries = try? fm.contentsOfDirectory(atPath: legacyFolders.path) else { return }
+        var copiedStates = 0
+        for folderKey in entries where !folderKey.hasPrefix(".") {
+            let src = legacyFolders.appendingPathComponent(folderKey, isDirectory: true).appendingPathComponent("state.json")
+            guard fm.fileExists(atPath: src.path) else { continue }
+            let dstDir = stateRoot.appendingPathComponent("folders/\(folderKey)", isDirectory: true)
+            let dst = dstDir.appendingPathComponent("state.json")
+            guard !fm.fileExists(atPath: dst.path) else { continue }
+            do {
+                try fm.createDirectory(at: dstDir, withIntermediateDirectories: true)
+                try fm.copyItem(at: src, to: dst)
+                copiedStates += 1
+            } catch {
+                Log.warn("migration: couldn't copy state for \(folderKey): \(error.localizedDescription)")
+            }
+        }
+        if copiedStates > 0 { Log.info("migration: copied \(copiedStates) folder state file(s) from \(Self.legacyStateDirName)") }
+    }
+
     /// Where unsaved text goes when it can't be saved (quit): `<state>/recovery`, then fallbacks for an unwritable
     /// state dir — `~/Library/Caches/<bundle id>/recovery/<key>`, then the temporary directory. Keyed by the state
-    /// root so isolated (test) instances never import each other's text. Launch imports from all of them.
+    /// root so isolated (test) instances never import each other's text.
     var recoveryDirectories: [URL] {
+        Self.recoveryDirs(stateRoot: stateRoot, bundleID: Bundle.main.bundleIdentifier ?? "sh.davis7.inkwell")
+    }
+
+    /// Launch imports from our recovery dirs plus (on non-isolated default runs) any leftover Basic Notes recovery dirs.
+    var recoveryImportDirectories: [URL] {
+        guard !isIsolated, usesDefaultStateRoot else { return recoveryDirectories }
+        let legacyRoot = stateRoot.deletingLastPathComponent().appendingPathComponent(Self.legacyStateDirName, isDirectory: true)
+        return recoveryDirectories + Self.recoveryDirs(stateRoot: legacyRoot, bundleID: Self.legacyBundleID)
+    }
+
+    private static func recoveryDirs(stateRoot: URL, bundleID: String) -> [URL] {
         let fm = FileManager.default
-        let bundle = Bundle.main.bundleIdentifier ?? "sh.davis7.inkwell"
         let key = Self.key(stateRoot.standardizedFileURL.path)
         var dirs = [stateRoot.appendingPathComponent("recovery", isDirectory: true)]
         if let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first {
-            dirs.append(caches.appendingPathComponent("\(bundle)/recovery/\(key)", isDirectory: true))
+            dirs.append(caches.appendingPathComponent("\(bundleID)/recovery/\(key)", isDirectory: true))
         }
-        dirs.append(fm.temporaryDirectory.appendingPathComponent("\(bundle)-recovery/\(key)", isDirectory: true))
+        dirs.append(fm.temporaryDirectory.appendingPathComponent("\(bundleID)-recovery/\(key)", isDirectory: true))
         return dirs
     }
 
