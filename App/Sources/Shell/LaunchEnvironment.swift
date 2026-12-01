@@ -7,6 +7,9 @@ struct LaunchEnvironment {
     private static let legacyBundleID = "sh.davis7.basicnotes"
     private static let legacyStateDirName = "BasicNotes"
     private static let migratedFlagKey = "migratedFromBasicNotes"
+    private static let migratedFoldersKey = "migratedBasicNotesFolders"
+    private static let failedFoldersKey = "failedBasicNotesFolders"
+    private static let failedFolderListKey = "failedBasicNotesFolderList"
     private static let legacyPrefKeys = [
         "notesFolder", "hotkeys", "vimEnabled", "hideFromCapture", "panelGeometry", "pageZoom", "hasLaunched", "loginItemAutoRegistered",
     ]
@@ -66,34 +69,63 @@ struct LaunchEnvironment {
         let legacyFolders = stateRoot.deletingLastPathComponent()
             .appendingPathComponent(Self.legacyStateDirName, isDirectory: true)
             .appendingPathComponent("folders", isDirectory: true)
+        var handled = Set(defaults.stringArray(forKey: Self.migratedFoldersKey) ?? [])
+        var failedFolders = Set(defaults.stringArray(forKey: Self.failedFoldersKey) ?? [])
+        let retryingAfterListFailure = defaults.bool(forKey: Self.failedFolderListKey)
         var copyFailed = 0
         if fm.fileExists(atPath: legacyFolders.path) {
             do {
                 let entries = try fm.contentsOfDirectory(atPath: legacyFolders.path)
-                var copiedStates = 0
-                for folderKey in entries where !folderKey.hasPrefix(".") {
+                defaults.removeObject(forKey: Self.failedFolderListKey)
+                var migratedStates = 0
+                for folderKey in entries where !folderKey.hasPrefix(".") && !handled.contains(folderKey) {
                     let src = legacyFolders.appendingPathComponent(folderKey, isDirectory: true).appendingPathComponent("state.json")
-                    guard fm.fileExists(atPath: src.path) else { continue }
+                    guard fm.fileExists(atPath: src.path) else {
+                        handled.insert(folderKey)
+                        failedFolders.remove(folderKey)
+                        continue
+                    }
                     let dstDir = stateRoot.appendingPathComponent("folders/\(folderKey)", isDirectory: true)
                     let dst = dstDir.appendingPathComponent("state.json")
-                    guard !fm.fileExists(atPath: dst.path) else { continue }
+                    let shouldMergeRetry = failedFolders.contains(folderKey) || retryingAfterListFailure
                     do {
-                        try fm.createDirectory(at: dstDir, withIntermediateDirectories: true)
-                        try fm.copyItem(at: src, to: dst)
-                        copiedStates += 1
+                        if !fm.fileExists(atPath: dst.path) {
+                            try fm.createDirectory(at: dstDir, withIntermediateDirectories: true)
+                            try fm.copyItem(at: src, to: dst)
+                            migratedStates += 1
+                        } else if shouldMergeRetry {
+                            let legacyData = try Data(contentsOf: src)
+                            let currentData = try Data(contentsOf: dst)
+                            if let merged = AppState.mergeLegacyState(legacyData, into: currentData) {
+                                try merged.write(to: dst, options: .atomic)
+                                migratedStates += 1
+                            }
+                        }
+                        handled.insert(folderKey)
+                        failedFolders.remove(folderKey)
                     } catch {
                         copyFailed += 1
+                        failedFolders.insert(folderKey)
                         Log.warn("migration: couldn't copy state for \(folderKey): \(error.localizedDescription)")
                     }
                 }
-                if copiedStates > 0 { Log.info("migration: copied \(copiedStates) folder state file(s) from \(Self.legacyStateDirName)") }
+                if migratedStates > 0 { Log.info("migration: migrated \(migratedStates) folder state file(s) from \(Self.legacyStateDirName)") }
             } catch {
                 copyFailed += 1
+                defaults.set(true, forKey: Self.failedFolderListKey)
                 Log.warn("migration: couldn't read \(legacyFolders.path): \(error.localizedDescription)")
             }
         }
 
-        if copyFailed == 0 { defaults.set(true, forKey: Self.migratedFlagKey) }
+        if copyFailed == 0 {
+            defaults.set(true, forKey: Self.migratedFlagKey)
+            defaults.removeObject(forKey: Self.migratedFoldersKey)
+            defaults.removeObject(forKey: Self.failedFoldersKey)
+            defaults.removeObject(forKey: Self.failedFolderListKey)
+        } else {
+            defaults.set(Array(handled).sorted(), forKey: Self.migratedFoldersKey)
+            defaults.set(Array(failedFolders).sorted(), forKey: Self.failedFoldersKey)
+        }
     }
 
     /// Where unsaved text goes when it can't be saved (quit): `<state>/recovery`, then fallbacks for an unwritable

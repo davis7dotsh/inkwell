@@ -206,4 +206,26 @@ final class AppState {
         guard let data = snapshot() else { return }
         try? data.write(to: fileURL, options: .atomic)
     }
+
+    /// Reconciles a legacy `state.json` into a newer Inkwell `state.json` after a failed first-launch copy,
+    /// preserving legacy pins/history/frecency while keeping any newer Inkwell edits on top.
+    static func mergeLegacyState(_ legacyData: Data, into currentData: Data) -> Data? {
+        guard let legacy = try? JSONDecoder().decode(Persisted.self, from: legacyData) else { return nil }
+        guard let current = try? JSONDecoder().decode(Persisted.self, from: currentData) else { return legacyData }
+        var seenPins = Set<NoteID>()
+        let pins = (legacy.pins + current.pins).filter { seenPins.insert($0).inserted }
+        let viewStates = legacy.viewStates.merging(current.viewStates) { _, newer in newer }
+        let back = Array(dedupeConsecutive(legacy.back + current.back).suffix(historyLimit))
+        let forward = Array(dedupeConsecutive(legacy.forward + current.forward).suffix(historyLimit))
+        let frecency = legacy.frecency.merging(current.frecency) { old, new in new.updated >= old.updated ? new : old }
+        let merged = Persisted(
+            version: max(legacy.version, current.version),
+            pins: pins,
+            lastOpenID: current.lastOpenID ?? legacy.lastOpenID,
+            viewStates: viewStates,
+            back: back,
+            forward: forward,
+            frecency: frecency)
+        return try? JSONEncoder().encode(merged)
+    }
 }
