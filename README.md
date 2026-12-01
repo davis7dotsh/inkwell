@@ -1,43 +1,41 @@
-<img src="assets/icon.png" width="64" height="64" alt="">
+<p align="center">
+  <img src="assets/icon.png" width="88" height="88" alt="Inkwell icon" />
+</p>
 
-# Inkwell
+<h1 align="center">Inkwell</h1>
 
-Local-only floating notes for macOS, Raycast Notes-style: one panel, one note, plain `.md` files on disk. See [SPEC.md](SPEC.md).
+<p align="center">
+  Local-only floating notes for macOS. One panel, one note, plain <code>.md</code> files on disk.
+</p>
 
-## Install
+<p align="center">
+  <img src="assets/screenshots/editor.png" width="32%" alt="Inkwell editor with live-preview Markdown, task list, inline image, syntax-highlighted code, and Vim cursor" />
+  <img src="assets/screenshots/search.png" width="32%" alt="Inkwell hybrid fuzzy and semantic search showing highlighted matches and pinned notes" />
+  <img src="assets/screenshots/actions.png" width="32%" alt="Inkwell Command-K actions menu" />
+</p>
+
+## Features
+
+- **Floating panel** — Stays on top across Spaces and fullscreen apps without switching apps. Lives in the menu bar (no Dock icon) and remembers its size, position, and zoom.
+- **Hybrid live-preview Markdown** — Headings, formatting, links, clickable task lists, blockquotes, and syntax-highlighted code blocks render in place, revealing raw syntax only on the active line.
+- **Inline images** — Paste (`⌘V`) or drag-and-drop images straight into a note. Saved to `assets/` inside your notes folder with relative Markdown links; right-click an image to copy or remove it.
+- **Local hybrid search (`⌘P`)** — Blends fuzzy title matching, SQLite FTS5 full-text search, pins (`⌘1`–`⌘0`), and recency with an on-device embedding model (`e5-small-v2`), so conceptual queries still find the right note.
+- **One-keystroke multi-format copy (`⌘⇧C`)** — Copies the entire note at once as self-contained Markdown (base64 images), rich HTML, and—when the note includes images—a rendered PNG for chat apps.
+- **Opt-in Vim mode** — Core modal editing (Normal, Insert, Visual, motions, operators, counts, `.` repeat, `/` search) toggleable in Settings.
+- **Plain Markdown on disk** — Notes live as `.md` files in `~/Notes` (configurable) with autosave, external-edit watching, conflict copies, and crash recovery. No accounts, no cloud, no proprietary database.
+- **Raycast & deeplinks** — Includes a [Raycast extension](raycast/README.md) in the repo and `inkwell://` URLs (`toggle`, `new`, `search`, `open?id=<note-id>`), plus a **Hide from screen capture** toggle in Settings.
+
+## Getting started
+
+Requires macOS 15+ (Apple Silicon), Xcode 26+, [`xcodegen`](https://github.com/yonaskolb/XcodeGen), and [`bun`](https://bun.sh). The first build downloads the bundled `e5-small-v2` search model (~130 MB).
 
 ```sh
-scripts/package.sh          # Release build → build/dist/Inkwell.zip
+git clone https://github.com/davis7dotsh/inkwell.git
+cd inkwell
+scripts/package.sh
 ```
 
-Unzip into `/Applications` and open it. Builds aren't notarized yet, so macOS blocks the first launch: System Settings → Privacy & Security → Open Anyway (or `xattr -dr com.apple.quarantine /Applications/Inkwell.app`). Building it yourself skips that. It lives in the menu bar (no Dock icon), opens at login by default, and keeps notes in `~/Notes` (change it in Settings).
-
-Building needs Xcode, `xcodegen`, `bun`, and network for the first `scripts/fetch-model.sh` (the bundled e5-small-v2 search model, ~130 MB).
-
-## Use
-
-- Toggle: `⌃⌥N` · new note: `⌃⌥⇧N` (both re-bindable in Settings), or the menu-bar icon
-- Raycast: extension in [raycast/](raycast/README.md) (Toggle / New / Search / Open Note commands, bind Hyper+`\` to Toggle)
-- In the panel: `⌘K` actions · `⌘P` search · `⌘N` new · `⌘[` / `⌘]` back/forward · `⌘⇧P` pin · `⌘1`–`⌘0` pins · `⌘⇧C` copy note · `⌘⇧⌫` delete to Trash · `⌘⇧K` link · `⌘=` / `⌘-` zoom · `Esc` / `⌘W` hide · `⌘,` settings
-- Vim mode is opt-in in Settings (notes open in Normal; Esc in Normal hides)
-- Opening a search match jumps to the passage and briefly highlights it. Opening a recent note restores your place.
-- Panel opens 300×700; drag the header to move, any edge to resize (position, size and zoom are remembered)
-
-## Notes
-
-- `⌘⇧C` copies the whole note: Markdown with images inlined as data URIs and HTML with embedded images (Docs/Notion take these). A note with images also gets one PNG of the whole rendered note (640pt wide, 2×, scaled down past 10000px tall), so chat apps that paste only an image get all of it; if that render fails, each image goes on as its own item instead. No file URLs (WebKit/Safari would drop the text).
-- Pasted/dropped images go to `<notes folder>/assets/` and are linked relatively. Right-click an image to copy it or remove it from the note (⌘Z restores it).
-- Edited in two places at once? Both versions are kept: the other one becomes `<note-id>-conflict-<HHmmss>.md` next to the original.
-- If a save fails at quit (notes folder gone/unwritable), the text is kept in a recovery folder and comes back as `<note-id>-recovered-….md` on next launch.
-- App state (pins, history, search index) lives in `~/Library/Application Support/Inkwell/`; the search index rebuilds automatically from the `.md` files (deleting the folder resets pins and history). Upgrading from Basic Notes: quit Basic Notes first, launch Inkwell (it migrates preferences, pins/history, and any unsaved recovery files on first run), then remove the old Basic Notes app and re-enable Open at login in Inkwell Settings if desired.
-
-## Development
-
-- `scripts/build.sh [Debug|Release]` — web bundle + app
-- `scripts/run-test-app.sh` + `scripts/inkwell` — isolated instance driven over a local automation API ([docs/automation.md](docs/automation.md))
-- `scripts/eval.sh` — search quality/latency eval over `tools/fixtures`
-- `web/` — CodeMirror 6 editor (`bun run dev` for the browser mock)
-
-## License
-
-[MIT](LICENSE)
+1. Unzip `build/dist/Inkwell.zip`, drag `Inkwell.app` into `/Applications`, and launch it.
+2. Inkwell lives in the menu bar and opens at login by default. Press `⌃⌥N` to toggle the panel, `⌃⌥⇧N` for a new note, or click the menu-bar icon. Configure hotkeys, Vim mode, open at login, and the notes folder (`~/Notes` by default) in **Settings (`⌘,`)**.
+3. Inside the panel: `⌘P` search · `⌘K` actions · `⌘N` new note · `⌘⇧P` pin · `⌘⇧C` copy note · `⌘W` / `Esc` hide.
+4. Optional: install the [Raycast extension](raycast/README.md) to trigger Inkwell from Raycast (e.g. binding `Hyper+\` to Toggle Notes).
