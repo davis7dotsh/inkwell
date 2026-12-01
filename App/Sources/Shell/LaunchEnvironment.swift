@@ -73,48 +73,47 @@ struct LaunchEnvironment {
         var failedFolders = Set(defaults.stringArray(forKey: Self.failedFoldersKey) ?? [])
         let retryingAfterListFailure = defaults.bool(forKey: Self.failedFolderListKey)
         var copyFailed = 0
-        if fm.fileExists(atPath: legacyFolders.path) {
-            do {
-                let entries = try fm.contentsOfDirectory(atPath: legacyFolders.path)
-                defaults.removeObject(forKey: Self.failedFolderListKey)
-                var migratedStates = 0
-                for folderKey in entries where !folderKey.hasPrefix(".") && !handled.contains(folderKey) {
-                    let src = legacyFolders.appendingPathComponent(folderKey, isDirectory: true).appendingPathComponent("state.json")
-                    guard fm.fileExists(atPath: src.path) else {
-                        handled.insert(folderKey)
-                        failedFolders.remove(folderKey)
-                        continue
-                    }
-                    let dstDir = stateRoot.appendingPathComponent("folders/\(folderKey)", isDirectory: true)
-                    let dst = dstDir.appendingPathComponent("state.json")
-                    let shouldMergeRetry = failedFolders.contains(folderKey) || retryingAfterListFailure
-                    do {
-                        if !fm.fileExists(atPath: dst.path) {
-                            try fm.createDirectory(at: dstDir, withIntermediateDirectories: true)
-                            try fm.copyItem(at: src, to: dst)
+        do {
+            let entries = try fm.contentsOfDirectory(atPath: legacyFolders.path)
+            defaults.removeObject(forKey: Self.failedFolderListKey)
+            var migratedStates = 0
+            for folderKey in entries where !folderKey.hasPrefix(".") && !handled.contains(folderKey) {
+                let src = legacyFolders.appendingPathComponent(folderKey, isDirectory: true).appendingPathComponent("state.json")
+                let dstDir = stateRoot.appendingPathComponent("folders/\(folderKey)", isDirectory: true)
+                let dst = dstDir.appendingPathComponent("state.json")
+                let shouldMergeRetry = failedFolders.contains(folderKey) || retryingAfterListFailure
+                do {
+                    if !fm.fileExists(atPath: dst.path) {
+                        let legacyData = try Data(contentsOf: src)
+                        try fm.createDirectory(at: dstDir, withIntermediateDirectories: true)
+                        try legacyData.write(to: dst, options: .atomic)
+                        migratedStates += 1
+                    } else if shouldMergeRetry {
+                        let legacyData = try Data(contentsOf: src)
+                        let currentData = try Data(contentsOf: dst)
+                        if let merged = AppState.mergeLegacyState(legacyData, into: currentData) {
+                            try merged.write(to: dst, options: .atomic)
                             migratedStates += 1
-                        } else if shouldMergeRetry {
-                            let legacyData = try Data(contentsOf: src)
-                            let currentData = try Data(contentsOf: dst)
-                            if let merged = AppState.mergeLegacyState(legacyData, into: currentData) {
-                                try merged.write(to: dst, options: .atomic)
-                                migratedStates += 1
-                            }
                         }
-                        handled.insert(folderKey)
-                        failedFolders.remove(folderKey)
-                    } catch {
-                        copyFailed += 1
-                        failedFolders.insert(folderKey)
-                        Log.warn("migration: couldn't copy state for \(folderKey): \(error.localizedDescription)")
                     }
+                    handled.insert(folderKey)
+                    failedFolders.remove(folderKey)
+                } catch where Self.isAbsent(src.path) {
+                    handled.insert(folderKey)
+                    failedFolders.remove(folderKey)
+                } catch {
+                    copyFailed += 1
+                    failedFolders.insert(folderKey)
+                    Log.warn("migration: couldn't copy state for \(folderKey): \(error.localizedDescription)")
                 }
-                if migratedStates > 0 { Log.info("migration: migrated \(migratedStates) folder state file(s) from \(Self.legacyStateDirName)") }
-            } catch {
-                copyFailed += 1
-                defaults.set(true, forKey: Self.failedFolderListKey)
-                Log.warn("migration: couldn't read \(legacyFolders.path): \(error.localizedDescription)")
             }
+            if migratedStates > 0 { Log.info("migration: migrated \(migratedStates) folder state file(s) from \(Self.legacyStateDirName)") }
+        } catch where Self.isAbsent(legacyFolders.path) {
+            defaults.removeObject(forKey: Self.failedFolderListKey)
+        } catch {
+            copyFailed += 1
+            defaults.set(true, forKey: Self.failedFolderListKey)
+            Log.warn("migration: couldn't read \(legacyFolders.path): \(error.localizedDescription)")
         }
 
         if copyFailed == 0 {
@@ -151,6 +150,13 @@ struct LaunchEnvironment {
         }
         dirs.append(fm.temporaryDirectory.appendingPathComponent("\(bundleID)-recovery/\(key)", isDirectory: true))
         return dirs
+    }
+
+    /// True only when POSIX `stat` confirms the path (or an ancestor) genuinely does not exist — not when a parent
+    /// directory is inaccessible (`EACCES`), which Foundation's `FileManager` can collapse into `fileReadNoSuchFile`.
+    private static func isAbsent(_ path: String) -> Bool {
+        var st = stat()
+        return stat(path, &st) != 0 && (errno == ENOENT || errno == ENOTDIR)
     }
 
     private static func key(_ path: String) -> String {
