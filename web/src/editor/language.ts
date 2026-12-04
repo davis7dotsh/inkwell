@@ -25,11 +25,43 @@ const chunkParagraphs: MarkdownConfig = {
   ],
 }
 
+// Emit the same URL nodes as GFM so app links share the editor's existing ⌘-click behavior.
+// Match at the parser position, leaving code spans and explicit Markdown links to their own parsers.
+const appScheme = /([a-z][a-z0-9+.-]*):\/\//iy
+const appLinks: MarkdownConfig = {
+  parseInline: [
+    {
+      name: 'AppLink',
+      after: 'Autolink',
+      parse(cx, _next, pos) {
+        const start = pos - cx.offset
+        const prev = cx.text[start - 1]
+        if (prev && /[a-z0-9+.-]/i.test(prev)) return -1
+        appScheme.lastIndex = start
+        const match = appScheme.exec(cx.text)
+        if (!match || cx.hasOpenLink || /^(file|javascript|vbscript|data|inkwell-app)$/i.test(match[1])) return -1
+
+        // Keep balanced parentheses in paths, but leave surrounding prose and Markdown outside the link.
+        let depth = 0
+        let end = appScheme.lastIndex
+        for (; end < cx.text.length; end++) {
+          const ch = cx.text[end]
+          if (/[\s<>"`\[\]]/.test(ch) || (ch === ')' && depth === 0)) break
+          if (ch === '(') depth++
+          if (ch === ')') depth--
+        }
+        while (/[?!.,:;*”’]/.test(cx.text[end - 1]) || (cx.text[end - 1] === prev && /[_~']/.test(prev))) end--
+        return cx.addElement(cx.elt('URL', pos, cx.offset + end))
+      },
+    },
+  ],
+}
+
 // CommonMark + the small GFM subset from the spec (strike, tasks, bare-URL autolinks). No tables/footnotes.
 export const markdownSupport = () => [
   markdown({
     codeLanguages: languages,
-    extensions: [Strikethrough, TaskList, Autolink, chunkParagraphs],
+    extensions: [Strikethrough, TaskList, Autolink, appLinks, chunkParagraphs],
     completeHTMLTags: false,
     addKeymap: false, // Enter/Backspace list handling lives in commands.ts
     pasteURLAsLink: true,

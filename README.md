@@ -17,7 +17,7 @@
 ## Features
 
 - **Floating panel** — Stays on top across Spaces and fullscreen apps without switching apps. Lives in the menu bar (no Dock icon) and remembers its size, position, and zoom.
-- **Hybrid live-preview Markdown** — Headings, formatting, links, clickable task lists, blockquotes, and syntax-highlighted code blocks render in place, revealing raw syntax only on the active line.
+- **Hybrid live-preview Markdown** — Headings, formatting, links, clickable task lists, blockquotes, and syntax-highlighted code blocks render in place, revealing raw syntax only on the active line. ⌘-click a web or app link (like `codex://threads/…`) to open it.
 - **Inline images** — Paste (`⌘V`) or drag-and-drop images straight into a note. Saved to `assets/` inside your notes folder with relative Markdown links; right-click an image to copy or remove it.
 - **Local hybrid search (`⌘P`)** — Blends fuzzy title matching, SQLite FTS5 full-text search, pins (`⌘1`–`⌘0`), and recency with an on-device embedding model (`e5-small-v2`), so conceptual queries still find the right note.
 - **One-keystroke multi-format copy (`⌘⇧C`)** — Copies the entire note at once as self-contained Markdown (base64 images), rich HTML, and—when the note includes images—a rendered PNG for chat apps.

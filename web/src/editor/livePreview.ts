@@ -467,6 +467,8 @@ function olBox(em: number) {
 }
 
 function normalizeHref(href: string) {
+  // Markdown also accepts angle-bracketed destinations, e.g. [thread](<codex://threads/…>).
+  if (href.startsWith('<') && href.endsWith('>')) href = href.slice(1, -1)
   if (/^www\./i.test(href)) return `https://${href}`
   if (/^[^@\s/:]+@[^@\s/]+\.[^@\s/]+$/.test(href)) return `mailto:${href}`
   return href

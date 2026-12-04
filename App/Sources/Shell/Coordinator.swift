@@ -1324,13 +1324,23 @@ final class Coordinator {
     }
 
     private func openURL(_ raw: String) {
-        if let url = URL(string: raw), let scheme = url.scheme?.lowercased() {
-            if ["http", "https", "mailto"].contains(scheme) { NSWorkspace.shared.open(url); return }
+        if let url = URL(string: raw), let originalScheme = url.scheme {
+            let scheme = originalScheme.lowercased()
+            if scheme == "inkwell" { return URLRoutes.handle(url, coordinator: self) }
             if scheme == "inkwell-app", url.host == "notes", let file = store.resolve(relativePath: String(url.path.drop { $0 == "/" })) {
                 NSWorkspace.shared.open(file)
                 return
             }
-            return Log.warn("openURL: blocked \(raw)")
+            // Only hand explicit app links to macOS. Local files stay scoped to the notes folder above.
+            guard !["file", "javascript", "vbscript", "data", "inkwell-app"].contains(scheme),
+                  ["http", "https", "mailto"].contains(scheme) || raw.hasPrefix("\(originalScheme)://") else {
+                return Log.warn("openURL: blocked scheme \(scheme)")
+            }
+            guard NSWorkspace.shared.urlForApplication(toOpen: url) != nil else {
+                return toast("No app installed to open \(scheme) links", .error)
+            }
+            NSWorkspace.shared.open(url)
+            return
         }
         // Relative link (e.g. assets/x.png) → open the file from the notes folder.
         if let file = store.resolve(relativePath: raw), FileManager.default.fileExists(atPath: file.path) {

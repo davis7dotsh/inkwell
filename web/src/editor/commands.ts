@@ -136,7 +136,7 @@ export const toggleEmphasis =
     return true
   }
 
-const URL_RE = /^(https?:\/\/|mailto:|www\.)\S+$/i
+const URL_RE = /^([a-z][a-z0-9+.-]*:\/\/|mailto:|www\.)\S+$/i
 
 /** ⌘⇧K: `[selection](|)`; if the selection is a URL, `[|](url)`. */
 export const insertLink: StateCommand = ({ state, dispatch: d }) => {
