@@ -548,8 +548,11 @@ const inLiteral = (state: EditorState, pos: number) => {
   return false
 }
 
-/** Indentation changes, by line and quote depth. */
-type Shifts = Map<string, { line: Line; quotes: number; delta: number }>
+/** Indentation changes, by line and quote depth. `column`: where the text of the item around the line will start. */
+type Shifts = Map<string, { line: Line; quotes: number; delta: number; column: number }>
+
+/** Column after `text` at the start of a line (Markdown's tab stops: every 4). */
+const columnAfter = (text: string) => [...text].reduce((col, ch) => (ch === '\t' ? col + 4 - (col % 4) : col + 1), 0)
 
 /** The marker of the item on `line` gets `delta` wider, moving the item's text column: the lines below it in the item
  *  follow, or they'd no longer be nested in it. */
@@ -558,22 +561,30 @@ function shiftBody(shifts: Shifts, state: EditorState, line: Line, delta: number
   const item = info && delta ? enclosingItem(tree.resolveInner(line.from + info.markerFrom, 1)) : null
   if (!info || !item || state.doc.lineAt(item.from).number !== line.number) return
   const quotes = info.quote.split('>').length - 1
+  const column = columnAfter(line.text.slice(0, info.markerEnd)) + delta
   for (let n = line.number + 1; n <= state.doc.lineAt(item.to).number; n++) {
     const key = `${n}:${quotes}`
-    shifts.set(key, { line: state.doc.line(n), quotes, delta: (shifts.get(key)?.delta ?? 0) + delta })
+    const cur = shifts.get(key)
+    shifts.set(key, { line: state.doc.line(n), quotes, delta: (cur?.delta ?? 0) + delta, column: Math.max(cur?.column ?? 0, column) })
   }
 }
 
 /** `except`: lines whose indentation is already being set. */
 const shiftChanges = (shifts: Shifts, except: Line[] = []): ChangeSpec[] => {
   const skip = new Set(except.map((l) => l.number))
-  return [...shifts.values()].flatMap(({ line, quotes, delta }) => {
+  return [...shifts.values()].flatMap(({ line, quotes, delta, column }) => {
     // After the marks of the quotes the list is in, not those of a quote inside the item.
-    const quote = new RegExp(`^(?:[ \\t]*>[ \\t]?){${quotes}}`).exec(line.text)?.[0].length
+    const quote = new RegExp(`^(?:[ \\t]*>){${quotes}}${quotes ? '[ \\t]?' : ''}`).exec(line.text)?.[0].length
     if (!delta || quote === undefined || skip.has(line.number)) return []
     const from = line.from + quote
-    const spaces = /^ */.exec(line.text.slice(quote))![0].length
-    if (!spaces || spaces === line.length - quote) return []
+    const lead = /^[ \t]*/.exec(line.text.slice(quote))![0]
+    if (!lead || lead.length === line.length - quote) return []
+    if (lead.includes('\t')) {
+      // Tabs stay as they are (they may be code): only a line that would drop out of the item gets spaces after them.
+      const short = delta > 0 ? column - columnAfter(line.text.slice(0, quote + lead.length)) : 0
+      return short > 0 ? [{ from: from + lead.length, insert: ' '.repeat(short) }] : []
+    }
+    const spaces = lead.length
     return [delta > 0 ? { from, insert: ' '.repeat(delta) } : { from, to: from + Math.min(spaces, -delta) }]
   })
 }
@@ -591,7 +602,7 @@ function restartNumber(state: EditorState, line: Line, info: ListInfo, shifts?: 
 
 /**
  * `changes` that move the list items on `moved` to another level (line count unchanged), plus the renumbering that
- * follows: every ordered list in the affected outermost lists counts up, nested ones from 1, the outermost from its
+ * follows: ordered lists whose items changed count up, nested ones from 1, an outermost one from its
  * first number (1 if the move started that list). Lazy numbering (`1.` `1.` `1.`) stays as is. `caret` is a position after `changes`.
  */
 function renumbered(state: EditorState, changes: ChangeSpec, moved: Line[], caret?: number): TransactionSpec {
@@ -619,24 +630,31 @@ function renumbered(state: EditorState, changes: ChangeSpec, moved: Line[], care
 
   const numbers: ChangeSpec[] = []
   const shifts: Shifts = new Map()
-  // Whether the list an item was in before the change had the same number throughout.
-  const wasLazy = (mark: SyntaxNode) => {
-    const line = state.doc.line(doc.lineAt(mark.from).number)
+  /** The numbered items (line and number) of the list the item on line `n` was in before the change. */
+  const listBefore = (n: number) => {
+    const line = state.doc.line(n)
     const item = enclosingItem(syntaxTree(state).resolveInner(line.from + (listInfo(line.text)?.markerFrom ?? 0), 1))
-    const old = item?.parent?.getChildren('ListItem').flatMap((it) => markNumber(state, it)?.n ?? []) ?? []
-    return old.length > 1 && old.every((n) => n === old[0])
+    const items = item?.parent?.getChildren('ListItem').flatMap((it) => markNumber(state, it) ?? []) ?? []
+    return items.map((m) => ({ line: state.doc.lineAt(m.mark.from).number, n: m.n }))
   }
   const renumberList = (list: SyntaxNode, nested: boolean) => {
-    const marks = list.getChildren('ListItem').flatMap((item) => markNumber(next, item) ?? [])
+    const marks = list.getChildren('ListItem').flatMap((item) => {
+      const m = markNumber(next, item)
+      return m ? [{ ...m, line: doc.lineAt(m.mark.from) }] : []
+    })
     if (!marks.length) return
-    const still = marks.filter((m) => !movedLines.has(doc.lineAt(m.mark.from).number))
-    const lazy = wasLazy((still[0] ?? marks[0]).mark)
-    const first = lazy ? (still[0] ?? marks[0]).n : nested || marks[0] !== still[0] ? 1 : marks[0].n
-    marks.forEach(({ mark, n }, i) => {
+    const still = marks.filter((m) => !movedLines.has(m.line.number))
+    const ref = still[0] ?? marks[0]
+    const before = listBefore(ref.line.number)
+    // Same items as before, none moved: not affected, its numbers are the user's.
+    if (still.length === marks.length && before.length === marks.length && marks.every((m, i) => m.line.number === before[i].line)) return
+    const lazy = before.length > 1 && before.every((m) => m.n === before[0].n)
+    const first = lazy ? ref.n : nested || marks[0] !== still[0] ? 1 : marks[0].n
+    marks.forEach(({ mark, n, line }, i) => {
       const want = lazy ? first : first + i
       if (n === want) return
       numbers.push({ from: mark.from, to: mark.to - 1, insert: String(want) })
-      shiftBody(shifts, next, doc.lineAt(mark.from), String(want).length - (mark.to - 1 - mark.from), tree)
+      shiftBody(shifts, next, line, String(want).length - (mark.to - 1 - mark.from), tree)
     })
   }
   for (const root of roots.values()) {
