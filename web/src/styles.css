@@ -300,6 +300,10 @@ body {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+/* Letters of nested items: the color the highlighter gives the numbers. */
+#app .cm-ol-box.cm-ol-marker {
+  color: var(--faint);
+}
 #app .cm-task-box {
   display: inline-block;
   box-sizing: border-box;

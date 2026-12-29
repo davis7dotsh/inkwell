@@ -20,10 +20,22 @@ export function listDepth(item: SyntaxNode) {
  *  the bullet/checkbox width: a short number right-aligns into it, so `1.` text shares the bullet and task text column. */
 export const orderedMarkerW = (digits: number) => Math.max(MARKER_W, Math.round((digits * 0.61 + 0.56) * 100) / 100)
 
+/** 1 → a, 26 → z, 27 → aa. */
+const letters = (n: number): string => (n > 26 ? letters(Math.floor((n - 1) / 26)) : '') + String.fromCharCode(97 + ((n - 1) % 26))
+
+/** The letter a nested ordered item shows instead of its number (its position in its list: a, b, c…), or null at the top
+ *  level. Display only: Markdown has no lettered lists, so the file keeps numbers. */
+export function orderedLetter(item: SyntaxNode) {
+  if (listDepth(item) === 0) return null
+  let n = 1
+  for (let p = item.prevSibling; p; p = p.prevSibling) if (p.name === 'ListItem') n++
+  return letters(n)
+}
+
 /** Where an item's text starts, in em: its depth's indent plus its marker. */
 export function itemContentIndent(item: SyntaxNode) {
   const mark = item.getChild('ListMark')
-  const marker = item.parent?.name === 'OrderedList' && mark && !item.getChild('Task') ? orderedMarkerW(mark.to - mark.from - 1) : MARKER_W
+  const marker = item.parent?.name === 'OrderedList' && mark && !item.getChild('Task') ? orderedMarkerW(orderedLetter(item)?.length ?? mark.to - mark.from - 1) : MARKER_W
   return listDepth(item) * INDENT_W + marker
 }
 

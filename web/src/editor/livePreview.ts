@@ -6,7 +6,7 @@ import { send } from '../bridge/client'
 import { toggleTaskAt } from './commands'
 import { refLabel } from './imageNodes'
 import { images } from './images'
-import { continuationOf, INDENT_W, itemContentIndent, listDepth, MARKER_W, orderedMarkerW } from './listIndent'
+import { continuationOf, INDENT_W, itemContentIndent, listDepth, MARKER_W, orderedLetter, orderedMarkerW } from './listIndent'
 import { vimState } from './vimMode'
 
 // Obsidian-style hybrid preview. The doc is always plain Markdown; this plugin only hides/restyles syntax.
@@ -90,6 +90,25 @@ class BulletWidget extends WidgetType {
     const el = document.createElement('span')
     el.className = `cm-bullet cm-bullet-${this.depth % 3}`
     el.setAttribute('aria-hidden', 'true')
+    return el
+  }
+}
+
+class LetterWidget extends WidgetType {
+  constructor(
+    readonly text: string,
+    readonly em: number,
+  ) {
+    super()
+  }
+  eq(o: LetterWidget) {
+    return o.text === this.text && o.em === this.em
+  }
+  toDOM() {
+    const el = document.createElement('span')
+    el.className = 'cm-ol-box cm-ol-marker'
+    el.style.minWidth = `${this.em}em`
+    el.textContent = `${this.text} `
     return el
   }
 }
@@ -427,9 +446,18 @@ function build(view: EditorView) {
 
     // Ordered: keep the number visible (it carries meaning), just align it. The number and its spacing sit in a box
     // exactly as wide as the hanging indent, so the text (and its wrapped lines) start at the same column whatever
-    // the glyphs measure.
+    // the glyphs measure. Nested items show a letter instead, which behaves like a bullet.
+    const letter = orderedLetter(item)
+    const markerEm = orderedMarkerW(letter?.length ?? mark.to - mark.from - 1)
+    if (letter && !selectionInside(mark.from, contentFrom)) {
+      if (indentOnly) {
+        hide(line.from + quote, mark.from)
+        deco.push(listLine(depth, markerEm, quoted).range(line.from))
+      }
+      hide(mark.from, contentFrom, new LetterWidget(letter + doc.sliceString(mark.to - 1, mark.to), markerEm))
+      return
+    }
     if (indentOnly) {
-      const markerEm = orderedMarkerW(mark.to - mark.from - 1)
       hide(line.from + quote, mark.from)
       deco.push(listLine(depth, markerEm, quoted).range(line.from))
       deco.push(olBox(markerEm).range(mark.from, contentFrom))
