@@ -331,7 +331,7 @@ export const indentList: StateCommand = ({ state, dispatch: d }) => {
     const target = prev.info.markerEnd - prev.info.quote.length
     const base = l.from + info.quote.length
     changes.push({ from: base, to: base + cur, insert: ' '.repeat(target) }, ...restartNumber(state, l, info))
-    if (listItemAt(state, l)) moved.push(l)
+    if (!inLiteral(state, l.from + info.markerFrom)) moved.push(l)
   })
   if (changes.length) dispatch(state, d, renumbered(state, changes, moved))
   return true // swallow Tab in lists even when nothing can nest
@@ -351,7 +351,7 @@ export const outdentList: StateCommand = ({ state, dispatch: d }) => {
     const base = l.from + info.quote.length
     const target = parentIndent(state, l, info)
     changes.push({ from: base, to: base + cur, insert: ' '.repeat(target) }, ...restartNumber(state, l, info, shifts))
-    if (listItemAt(state, l)) moved.push(l)
+    if (!inLiteral(state, l.from + info.markerFrom)) moved.push(l)
   })
   if (changes.length) dispatch(state, d, renumbered(state, [...changes, ...shiftChanges(shifts, lines)], moved))
   return true
@@ -540,6 +540,14 @@ function renumberFrom(state: EditorState, item: SyntaxNode): ChangeSpec[] {
   return changes
 }
 
+/** In code or an HTML block/comment: text that looks like a list item there isn't one. */
+const inLiteral = (state: EditorState, pos: number) => {
+  for (let n: SyntaxNode | null = syntaxTree(state).resolveInner(pos, 1); n; n = n.parent) {
+    if (/^(?:FencedCode|CodeBlock|HTMLBlock|CommentBlock|ProcessingInstructionBlock)$/.test(n.name)) return true
+  }
+  return false
+}
+
 /** Indentation changes, by line and quote depth. */
 type Shifts = Map<string, { line: Line; quotes: number; delta: number }>
 
@@ -574,7 +582,7 @@ const shiftChanges = (shifts: Shifts, except: Line[] = []): ChangeSpec[] => {
  *  the narrowest marker (what follows stays nested). `renumbered` then gives it its place. `shifts`: collects the move of
  *  the item's own lines (not for Tab, which leaves them where they are, as siblings). */
 function restartNumber(state: EditorState, line: Line, info: ListInfo, shifts?: Shifts): ChangeSpec[] {
-  if (!/^\d/.test(info.marker) || !listItemAt(state, line)) return []
+  if (!/^\d/.test(info.marker) || inLiteral(state, line.from + info.markerFrom)) return []
   const from = line.from + info.markerFrom
   const digits = info.marker.length - 1
   if (shifts) shiftBody(shifts, state, line, 1 - digits)
@@ -611,16 +619,18 @@ function renumbered(state: EditorState, changes: ChangeSpec, moved: Line[], care
 
   const numbers: ChangeSpec[] = []
   const shifts: Shifts = new Map()
-  // Where the list of an item that didn't move started before the change.
-  const oldList = (mark: SyntaxNode) => {
+  // Whether the list an unmoved item was in before the change had the same number throughout.
+  const wasLazy = (mark: SyntaxNode) => {
     const line = state.doc.line(doc.lineAt(mark.from).number)
-    return enclosingItem(syntaxTree(state).resolveInner(line.from + (listInfo(line.text)?.markerFrom ?? 0), 1))?.parent?.from
+    const item = enclosingItem(syntaxTree(state).resolveInner(line.from + (listInfo(line.text)?.markerFrom ?? 0), 1))
+    const old = item?.parent?.getChildren('ListItem').flatMap((it) => markNumber(state, it)?.n ?? []) ?? []
+    return old.length > 1 && old.every((n) => n === old[0])
   }
   const renumberList = (list: SyntaxNode, nested: boolean) => {
     const marks = list.getChildren('ListItem').flatMap((item) => markNumber(next, item) ?? [])
     if (!marks.length) return
     const still = marks.filter((m) => !movedLines.has(doc.lineAt(m.mark.from).number))
-    const lazy = still.length > 1 && still[0].n === still[1].n && oldList(still[0].mark) === oldList(still[1].mark)
+    const lazy = still.length > 0 && wasLazy(still[0].mark)
     const first = lazy ? still[0].n : nested || marks[0] !== still[0] ? 1 : marks[0].n
     marks.forEach(({ mark, n }, i) => {
       const want = lazy ? first : first + i
