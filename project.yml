@@ -36,8 +36,8 @@ targets:
       properties:
         CFBundleDisplayName: Inkwell
         CFBundleName: Inkwell
-        CFBundleShortVersionString: "0.1.1"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "0.1.3"
+        CFBundleVersion: "5"
         LSUIElement: true
         LSMinimumSystemVersion: "15.0"
         NSHumanReadableCopyright: ""
