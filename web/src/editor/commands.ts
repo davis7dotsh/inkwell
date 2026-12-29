@@ -1,10 +1,10 @@
 import { indentLess, indentMore } from '@codemirror/commands'
 import { deleteMarkupBackward, insertNewlineContinueMarkupCommand } from '@codemirror/lang-markdown'
-import { syntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { SyntaxNode } from '@lezer/common'
 import { ChangeSpec, EditorSelection, EditorState, Line, Prec, SelectionRange, StateCommand, Transaction, TransactionSpec } from '@codemirror/state'
 import { EditorView, KeyBinding, keymap } from '@codemirror/view'
-import { continuationOf, enclosingItem, quotePrefix } from './listIndent'
+import { continuationOf, enclosingItem, listDepth, quotePrefix } from './listIndent'
 import { deleteCharacterBackward } from './unicode'
 
 // Toggle-style Markdown formatting. Everything edits plain text; the live preview renders it.
@@ -252,16 +252,18 @@ export const toggleList =
     if (!lines.length) return false
     const all = lines.every((l) => listInfo(l.text)?.kind === kind)
     let n = 0
+    const shifts: Shifts = new Map()
     const changes: ChangeSpec[] = lines.map((l) => {
       const info = listInfo(l.text)
       const from = l.from + (info ? info.markerFrom : leadLength(l.text))
       const to = info ? l.from + info.prefixLength : from + headingLength(l, from)
       if (all) return { from, to, insert: '' }
       n++
-      const insert = kind === 'bullet' ? '- ' : kind === 'task' ? '- [ ] ' : `${n}. `
+      const insert = kind === 'bullet' ? '- ' : kind === 'task' ? '- [ ] ' : `${info?.indent ? 1 : n}. `
+      if (kind === 'ordered' && info) shiftBody(shifts, state, l, insert.length - (info.markerEnd - info.markerFrom))
       return { from, to, insert }
     })
-    return dispatch(state, d, { changes })
+    return dispatch(state, d, kind === 'ordered' && !all ? renumbered(state, [...changes, ...shiftChanges(shifts)], lines) : { changes })
   }
 
 /** The `[ ]`/`[x]` change for a task line (quoted or not), or null when the line isn't a task item. */
@@ -320,6 +322,7 @@ export const indentList: StateCommand = ({ state, dispatch: d }) => {
   const infos = lines.map((l) => listInfo(l.text))
   if (!infos.every(Boolean)) return false
   const changes: ChangeSpec[] = []
+  const moved: Line[] = []
   lines.forEach((l, i) => {
     const info = infos[i]!
     const cur = info.indent.length
@@ -327,9 +330,10 @@ export const indentList: StateCommand = ({ state, dispatch: d }) => {
     if (!prev || prev.info.indent.length !== cur) return
     const target = prev.info.markerEnd - prev.info.quote.length
     const base = l.from + info.quote.length
-    changes.push({ from: base, to: base + cur, insert: ' '.repeat(target) })
+    changes.push({ from: base, to: base + cur, insert: ' '.repeat(target) }, ...restartNumber(state, l, info))
+    if (listItemAt(state, l)) moved.push(l)
   })
-  if (changes.length) dispatch(state, d, { changes })
+  if (changes.length) dispatch(state, d, renumbered(state, changes, moved))
   return true // swallow Tab in lists even when nothing can nest
 }
 
@@ -338,14 +342,18 @@ export const outdentList: StateCommand = ({ state, dispatch: d }) => {
   const infos = lines.map((l) => listInfo(l.text))
   if (!infos.every(Boolean)) return false
   const changes: ChangeSpec[] = []
+  const moved: Line[] = []
+  const shifts: Shifts = new Map()
   lines.forEach((l, i) => {
     const info = infos[i]!
     const cur = info.indent.length
     if (!cur) return
     const base = l.from + info.quote.length
-    changes.push({ from: base, to: base + cur, insert: ' '.repeat(parentIndent(state, l, info)) })
+    const target = parentIndent(state, l, info)
+    changes.push({ from: base, to: base + cur, insert: ' '.repeat(target) }, ...restartNumber(state, l, info, shifts))
+    if (listItemAt(state, l)) moved.push(l)
   })
-  if (changes.length) dispatch(state, d, { changes })
+  if (changes.length) dispatch(state, d, renumbered(state, [...changes, ...shiftChanges(shifts, lines)], moved))
   return true
 }
 
@@ -382,10 +390,13 @@ export const listEnter: StateCommand = (target) => {
       if (cur > 0) {
         const to = parentIndent(state, line, info)
         const prefix = line.text.slice(info.markerFrom, info.prefixLength).replace(/\[[xX]\]/, '[ ]')
-        return dispatch(state, d, {
-          changes: { from: base, to: line.to, insert: ' '.repeat(to) + prefix },
-          selection: { anchor: base + to + prefix.length },
-        })
+        const shifts: Shifts = new Map()
+        const changes = [
+          { from: base, to: line.from + info.markerFrom, insert: ' '.repeat(to) },
+          { from: line.from + info.markerFrom, to: line.to, insert: prefix.replace(/^\d+/, '1') },
+        ]
+        restartNumber(state, line, info, shifts)
+        return dispatch(state, d, renumbered(state, [...changes, ...shiftChanges(shifts)], [line], state.changes(changes).mapPos(line.to, 1)))
       }
       const prev = line.number > 1 ? state.doc.line(line.number - 1).text : ''
       const prevBlank = prev.slice(QUOTE_RE.exec(prev)![0].length).trim() === ''
@@ -529,6 +540,106 @@ function renumberFrom(state: EditorState, item: SyntaxNode): ChangeSpec[] {
   return changes
 }
 
+/** Indentation changes, by line and quote depth. */
+type Shifts = Map<string, { line: Line; quotes: number; delta: number }>
+
+/** The marker of the item on `line` gets `delta` wider, moving the item's text column: the lines below it in the item
+ *  follow, or they'd no longer be nested in it. */
+function shiftBody(shifts: Shifts, state: EditorState, line: Line, delta: number, tree = syntaxTree(state)) {
+  const info = listInfo(line.text)
+  const item = info && delta ? enclosingItem(tree.resolveInner(line.from + info.markerFrom, 1)) : null
+  if (!info || !item || state.doc.lineAt(item.from).number !== line.number) return
+  const quotes = info.quote.split('>').length - 1
+  for (let n = line.number + 1; n <= state.doc.lineAt(item.to).number; n++) {
+    const key = `${n}:${quotes}`
+    shifts.set(key, { line: state.doc.line(n), quotes, delta: (shifts.get(key)?.delta ?? 0) + delta })
+  }
+}
+
+/** `except`: lines whose indentation is already being set. */
+const shiftChanges = (shifts: Shifts, except: Line[] = []): ChangeSpec[] => {
+  const skip = new Set(except.map((l) => l.number))
+  return [...shifts.values()].flatMap(({ line, quotes, delta }) => {
+    // After the marks of the quotes the list is in, not those of a quote inside the item.
+    const quote = new RegExp(`^(?:[ \\t]*>[ \\t]?){${quotes}}`).exec(line.text)?.[0].length
+    if (!delta || quote === undefined || skip.has(line.number)) return []
+    const from = line.from + quote
+    const spaces = /^ */.exec(line.text.slice(quote))![0].length
+    if (!spaces || spaces === line.length - quote) return []
+    return [delta > 0 ? { from, insert: ' '.repeat(delta) } : { from, to: from + Math.min(spaces, -delta) }]
+  })
+}
+
+/** A moved ordered item starts over as `1`, which is a list item anywhere (other numbers aren't under a bullet's text) and
+ *  the narrowest marker (what follows stays nested). `renumbered` then gives it its place. `shifts`: collects the move of
+ *  the item's own lines (not for Tab, which leaves them where they are, as siblings). */
+function restartNumber(state: EditorState, line: Line, info: ListInfo, shifts?: Shifts): ChangeSpec[] {
+  if (!/^\d/.test(info.marker) || !listItemAt(state, line)) return []
+  const from = line.from + info.markerFrom
+  const digits = info.marker.length - 1
+  if (shifts) shiftBody(shifts, state, line, 1 - digits)
+  return [{ from, to: from + digits, insert: '1' }]
+}
+
+/**
+ * `changes` that move the list items on `moved` to another level (line count unchanged), plus the renumbering that
+ * follows: every ordered list in the affected outermost lists counts up, nested ones from 1, the outermost from its
+ * first number (1 if the move started that list). Lazy numbering (`1.` `1.` `1.`) stays as is. `caret` is a position after `changes`.
+ */
+function renumbered(state: EditorState, changes: ChangeSpec, moved: Line[], caret?: number): TransactionSpec {
+  const set = state.changes(changes)
+  const spec = (all = set, map = (pos: number) => pos): TransactionSpec =>
+    caret === undefined ? { changes: all } : { changes: all, selection: { anchor: map(caret) } }
+  const next = state.update({ changes: set, filter: false }).state
+  const { doc } = next
+  const movedLines = new Set(moved.map((l) => l.number))
+  const tree = ensureSyntaxTree(next, doc.length, 200)
+  if (!tree) return spec()
+
+  const roots = new Map<number, SyntaxNode>()
+  for (const n of movedLines) {
+    const line = doc.line(n)
+    const info = listInfo(line.text)
+    if (!info || !/^\d/.test(info.marker)) continue
+    let root: SyntaxNode | null = null
+    for (let p: SyntaxNode | null = tree.resolveInner(line.from + info.markerFrom, 1); p; p = p.parent) {
+      if (p.name === 'FencedCode' || p.name === 'CodeBlock') break
+      if (p.name === 'OrderedList' || p.name === 'BulletList') root = p
+    }
+    if (root) roots.set(root.from, root)
+  }
+
+  const numbers: ChangeSpec[] = []
+  const shifts: Shifts = new Map()
+  // Where the list of an item that didn't move started before the change.
+  const oldList = (mark: SyntaxNode) => {
+    const line = state.doc.line(doc.lineAt(mark.from).number)
+    return enclosingItem(syntaxTree(state).resolveInner(line.from + (listInfo(line.text)?.markerFrom ?? 0), 1))?.parent?.from
+  }
+  const renumberList = (list: SyntaxNode, nested: boolean) => {
+    const marks = list.getChildren('ListItem').flatMap((item) => markNumber(next, item) ?? [])
+    if (!marks.length) return
+    const still = marks.filter((m) => !movedLines.has(doc.lineAt(m.mark.from).number))
+    const lazy = still.length > 1 && still[0].n === still[1].n && oldList(still[0].mark) === oldList(still[1].mark)
+    const first = lazy ? still[0].n : nested || marks[0] !== still[0] ? 1 : marks[0].n
+    marks.forEach(({ mark, n }, i) => {
+      const want = lazy ? first : first + i
+      if (n === want) return
+      numbers.push({ from: mark.from, to: mark.to - 1, insert: String(want) })
+      shiftBody(shifts, next, doc.lineAt(mark.from), String(want).length - (mark.to - 1 - mark.from), tree)
+    })
+  }
+  for (const root of roots.values()) {
+    root.cursor().iterate((ref) => {
+      if (ref.name === 'OrderedList') renumberList(ref.node, ref.from !== root.from || ref.node.parent?.name === 'ListItem')
+    })
+  }
+  numbers.push(...shiftChanges(shifts))
+  if (!numbers.length) return spec()
+  const after = next.changes(numbers)
+  return spec(set.compose(after), (pos) => after.mapPos(pos, 1))
+}
+
 /** Backspace right after a list marker: nested → outdent; top level → drop the marker. */
 export const listBackspace: StateCommand = (target) => {
   const { state, dispatch: d } = target
@@ -541,10 +652,9 @@ export const listBackspace: StateCommand = (target) => {
       const base = line.from + info.quote.length
       if (cur > 0) {
         const to = parentIndent(state, line, info)
-        return dispatch(state, d, {
-          changes: { from: base, to: base + cur, insert: ' '.repeat(to) },
-          selection: { anchor: r.head - cur + to },
-        })
+        const shifts: Shifts = new Map()
+        const changes = [{ from: base, to: base + cur, insert: ' '.repeat(to) }, ...restartNumber(state, line, info, shifts)]
+        return dispatch(state, d, renumbered(state, [...changes, ...shiftChanges(shifts)], [line], state.changes(changes).mapPos(r.head, 1)))
       }
       return dispatch(state, d, { changes: { from: line.from + info.markerFrom, to: line.from + info.prefixLength }, selection: { anchor: line.from + info.markerFrom } })
     }
@@ -605,8 +715,9 @@ function hiddenMarker(state: EditorState, line: Line) {
     if (n.name === 'ListItem') {
       // Indentation is hidden too (inside a quote: after its marks, which stay real text).
       const start = line.from + info.quote.length
-      // Ordered markers stay visible (editable); only their hidden indentation is skipped.
-      const end = line.from + (info.kind === 'ordered' ? info.markerFrom : info.prefixLength)
+      // Top-level numbers stay visible (editable); only their hidden indentation is skipped. Nested ones show a letter
+      // in place of the marker, like a bullet.
+      const end = line.from + (info.kind === 'ordered' && listDepth(n) === 0 ? info.markerFrom : info.prefixLength)
       return { start, end, quoted: info.quote !== '' }
     }
     if (n.name === 'FencedCode' || n.name === 'CodeBlock') return null
