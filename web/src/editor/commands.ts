@@ -619,7 +619,7 @@ function renumbered(state: EditorState, changes: ChangeSpec, moved: Line[], care
 
   const numbers: ChangeSpec[] = []
   const shifts: Shifts = new Map()
-  // Whether the list an unmoved item was in before the change had the same number throughout.
+  // Whether the list an item was in before the change had the same number throughout.
   const wasLazy = (mark: SyntaxNode) => {
     const line = state.doc.line(doc.lineAt(mark.from).number)
     const item = enclosingItem(syntaxTree(state).resolveInner(line.from + (listInfo(line.text)?.markerFrom ?? 0), 1))
@@ -630,8 +630,8 @@ function renumbered(state: EditorState, changes: ChangeSpec, moved: Line[], care
     const marks = list.getChildren('ListItem').flatMap((item) => markNumber(next, item) ?? [])
     if (!marks.length) return
     const still = marks.filter((m) => !movedLines.has(doc.lineAt(m.mark.from).number))
-    const lazy = still.length > 0 && wasLazy(still[0].mark)
-    const first = lazy ? still[0].n : nested || marks[0] !== still[0] ? 1 : marks[0].n
+    const lazy = wasLazy((still[0] ?? marks[0]).mark)
+    const first = lazy ? (still[0] ?? marks[0]).n : nested || marks[0] !== still[0] ? 1 : marks[0].n
     marks.forEach(({ mark, n }, i) => {
       const want = lazy ? first : first + i
       if (n === want) return
